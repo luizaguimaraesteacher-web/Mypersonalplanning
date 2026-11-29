@@ -46,7 +46,7 @@
   }
 
   // Any error is shown on screen (iPad has no console), so a problem can be reported instead of buttons silently doing nothing.
-  const BUILD = 'b36';
+  const BUILD = 'b37';
   let errShown = 0;
   function showErr(where, err) {
     console.warn(where, err);
@@ -611,6 +611,7 @@
     $('#dayRel').textContent = date === t ? 'Today' : date === addDays(t, -1) ? 'Yesterday' : date === addDays(t, 1) ? 'Tomorrow' : '';
     $('#datePick').value = date;
     safely('Calendar', () => renderCalendar());
+    safely("Today's classes", () => renderTodayCard());
     safely('Study plan', () => renderStudyCard());
     safely('Tasks', () => renderTasks());
     safely('Notebooks', () => renderDayNotes());
@@ -3968,6 +3969,296 @@ Rules:
   $('#askClear').addEventListener('click', () => { if (Ask.ctl) Ask.ctl.abort(); Ask.turns = []; fill($('#askLog')); $('#askChat').hidden = true; $('#askInput').focus(); });
   if (EMBED) window.claude.use('sample').then(s => { $('#askBar').hidden = !s; }).catch(() => {});
 
+  // =====================================================================
+  // Students, today's classes, good-morning card and goals
+  // =====================================================================
+  const TZS = [['America/Sao_Paulo', 'Brasília'], ['America/Denver', 'Utah'], ['America/Chicago', 'Texas'], ['America/New_York', 'Florida'], ['America/Bogota', 'Colombia'], ['America/Mexico_City', 'Mexico']];
+  const tzName = tz => (TZS.find(([z]) => z === tz) || [, ''])[1];
+  const timeIn = (ms, tz) => new Date(ms).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).replace(':00', '').replace(' ', '').toLowerCase();
+  const students = () => Store.list('student').sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  const studentNames = s => [s.name, ...(s.aliases || [])].filter(Boolean);
+  function studentFor(title) {
+    if (!title || /\(helam/i.test(title)) return null;
+    return students().find(s => studentNames(s).some(n => sameStudent(n, title))) || null;
+  }
+  const isClassEvent = ev => !ev.allDay && !ev.busy && isClassCal(ev.calId) && !/free group|group class|business english group|english connect/i.test(ev.title || '');
+  // The last class records for a student before a moment (newest first)
+  function pastClasses(s, before, n) {
+    return Store.list('class').filter(c => c.start < before && studentNames(s).some(nm => sameStudent(nm, c.title || c.gTitle)) && (c.status === 'happened' || hasNotes(c)))
+      .sort((a, b) => b.start - a.start).slice(0, n || 5);
+  }
+  const short = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+  function planLine(ev, s) {
+    const rec = Store.items.get(classKey(ev));
+    if (rec && (rec.notes || '').trim()) return '📝 ' + short(rec.notes, 140);
+    const last = s ? pastClasses(s, ev.start, 1)[0] : null;
+    if (!last) return s && s.book ? '📘 ' + s.book : '';
+    const bits = [last.covered ? 'Last time: ' + short(last.covered, 90) : '', last.homework ? 'Homework: ' + short(last.homework, 70) : ''].filter(Boolean);
+    return bits.length ? bits.join(' · ') : '';
+  }
+  function waLink(s, text) {
+    const digits = String((s && s.phone) || '').replace(/\D/g, '');
+    return 'https://wa.me/' + (digits.length >= 8 ? digits : '') + '?text=' + encodeURIComponent(text);
+  }
+  function confirmText(ev, s) {
+    const tz = (s && s.tz) || 'America/Sao_Paulo', when = new Date(ev.start);
+    const first = s ? s.name.split(' ')[0] : '';
+    if (s && s.lang === 'pt') {
+      const dia = when.toLocaleDateString('pt-BR', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'numeric' });
+      return `Oi${first ? ' ' + first : ''}! 😊 Confirmando nossa aula de inglês ${dia}, às ${when.toLocaleTimeString('pt-BR', { timeZone: tz, hour: '2-digit', minute: '2-digit' })}${tz !== 'America/Sao_Paulo' ? ' (' + tzName(tz) + ')' : ''}. Tudo certo?`;
+    }
+    const day = when.toLocaleDateString('en-US', { timeZone: tz, weekday: 'long', month: 'short', day: 'numeric' });
+    return `Hi${first ? ' ' + first : ''}! 😊 Just confirming our English class on ${day} at ${timeIn(ev.start, tz)}${tz !== 'America/Sao_Paulo' ? ' (' + tzName(tz) + ' time)' : ''}. See you there?`;
+  }
+
+  // ---- the top card of the day: greeting + the day's classes (+ tomorrow's to confirm) ----
+  function classRow(ev, opts) {
+    const s = studentFor(ev.title), conf = isConfirmed(ev), past = (ev.end || ev.start) < Date.now();
+    const rec = Store.items.get(classKey(ev));
+    const other = s && s.tz && s.tz !== 'America/Sao_Paulo' ? `${timeIn(ev.start, s.tz)} ${tzName(s.tz)}` : '';
+    const plan = opts.plan ? planLine(ev, s) : '';
+    return el('li', { class: 'tc' + (past ? ' past' : '') + (ev.movedTo || isCancelled(ev) ? ' gone' : '') },
+      el('span', { class: 'tc-time' }, el('b', {}, timeOf(ev.start)), other ? el('small', {}, other) : null),
+      el('div', { class: 'tc-main' },
+        el('button', { class: 'tc-name', onclick: () => openClassFor(ev) }, s ? s.name : ev.title || 'Class',
+          rec && rec.status === 'happened' ? el('span', { class: 'st st-happened' }, '✓ Done') : null),
+        plan ? el('span', { class: 'tc-plan' }, plan) : null),
+      el('div', { class: 'tc-acts' },
+        past ? null : el('button', { class: 'mini tc-conf' + (conf ? ' on' : ''), 'aria-pressed': String(conf), title: conf ? 'Confirmed: tap to undo' : 'Mark as confirmed',
+          onclick: () => { toggleConfirmed(ev); renderTodayCard(); } }, conf ? '👍 Confirmed' : '👍 Confirm'),
+        opts.whatsapp && !conf ? el('a', { class: 'mini wa', href: waLink(s, confirmText(ev, s)), target: '_blank', rel: 'noopener', title: 'Open WhatsApp with a confirmation message' }, '💬 WhatsApp') : null,
+        s ? el('a', { class: 'mini', href: '#student/' + s.id, title: 'Student page' }, '👤') : null));
+  }
+  function greeting() {
+    const h = new Date().getHours(), name = Config.get('myName', 'Luiza');
+    return (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + ', ' + name + (h < 12 ? ' ☀️' : h < 18 ? ' 🌤️' : ' 🌙');
+  }
+  function focusStep() {
+    const gs = Store.list('goal').filter(g => !g.done && (g.steps || []).some(s => !s.done)).sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
+    if (!gs.length) return null;
+    return { goal: gs[0], step: gs[0].steps.find(s => !s.done) };
+  }
+  async function renderTodayCard() {
+    const card = $('#todayCard'), date = state.date, t = today();
+    if (!card) return;
+    const isToday = date === t;
+    const head = [];
+    if (isToday) {
+      const m = streak('morning'), n = streak('night'), f = focusStep();
+      head.push(el('div', { class: 'gm' },
+        el('h2', { class: 'gm-hi' }, greeting()),
+        el('p', { class: 'gm-sub', id: 'gmSub' }, 'Looking at your day…'),
+        el('div', { class: 'gm-chips' },
+          el('a', { class: 'gm-chip', href: '#routines' }, `☀︎ ${m ? '🔥 ' + m + '-day' : 'no'} morning streak`),
+          el('a', { class: 'gm-chip', href: '#routines' }, `☾ ${n ? '🔥 ' + n + '-day' : 'no'} night streak`),
+          f ? el('a', { class: 'gm-chip focus', href: '#goals', title: f.goal.title }, `🎯 Today's step: ${short(f.step.text, 60)}`) : el('a', { class: 'gm-chip', href: '#goals' }, '🎯 Set a goal'))));
+    }
+    const listBox = el('div', { class: 'tc-box' }, el('p', { class: 'muted small' }, 'Loading classes…'));
+    fill(card, ...head, el('div', { class: 'card-head' }, el('h2', {}, '🧑‍🏫 ' + (isToday ? "Today's classes" : 'Classes this day'))), listBox);
+    let all;
+    try { all = visibleEvents(await fetchEvents(date, addDays(date, 2))); } catch { fill(listBox, el('p', { class: 'muted small' }, 'Connect your calendar to see your classes here.')); return; }
+    if (state.date !== date || !card.isConnected) return;
+    const on = d => all.filter(e => isClassEvent(e) && iso(new Date(e.start)) === d).sort((a, b) => a.start - b.start);
+    const todays = on(date), tomorrow = on(addDays(date, 1));
+    if (isToday) {
+      const left = todays.filter(e => (e.end || e.start) > Date.now() && !e.movedTo && !isCancelled(e));
+      $('#gmSub').textContent = todays.length
+        ? `${todays.length} class${todays.length === 1 ? '' : 'es'} today` + (left.length ? ` · next: ${studentFor(left[0].title)?.name || left[0].title} at ${timeOf(left[0].start)}` : ' · all done for today 🎉')
+        : 'No classes today. Enjoy the space 🌿';
+    }
+    const kids = [];
+    kids.push(todays.length ? el('ul', { class: 'tc-list' }, todays.map(e => classRow(e, { plan: true, whatsapp: false }))) : el('p', { class: 'muted small' }, 'No classes.'));
+    const showTomorrow = !isToday || new Date().getHours() >= 15;
+    if (tomorrow.length && showTomorrow) {
+      const unconf = tomorrow.filter(e => !isConfirmed(e)).length;
+      kids.push(el('h3', { class: 'tc-tom' }, `Tomorrow · ${tomorrow.length} class${tomorrow.length === 1 ? '' : 'es'}` + (unconf ? ` · ${unconf} to confirm` : ' · all confirmed 👍')),
+        el('ul', { class: 'tc-list' }, tomorrow.map(e => classRow(e, { plan: false, whatsapp: true }))));
+    } else if (tomorrow.length) {
+      kids.push(el('button', { class: 'mini tc-showtom', onclick: e => { e.currentTarget.replaceWith(el('h3', { class: 'tc-tom' }, `Tomorrow · ${tomorrow.length} class${tomorrow.length === 1 ? '' : 'es'}`), el('ul', { class: 'tc-list' }, tomorrow.map(ev => classRow(ev, { plan: false, whatsapp: true })))); } }, `▾ Confirm tomorrow's ${tomorrow.length} class${tomorrow.length === 1 ? '' : 'es'}`));
+    }
+    fill(listBox, ...kids);
+  }
+
+  // ---- Students tab and student pages ----
+  const STATUSES_ST = ['Active', 'Waiting for confirmation', 'Starts later', 'Paused'];
+  function showStudents() {
+    unmountAll();
+    setView('students');
+    const list = students(), box = $('#studentList');
+    $('#stEmpty').hidden = list.length > 0;
+    const groups = STATUSES_ST.map(st => [st, list.filter(s => (s.status || 'Active') === st)]).filter(([, l]) => l.length);
+    fill(box, ...groups.map(([st, l]) => el('section', { class: 'stgroup' }, el('h2', {}, st + ` (${l.length})`),
+      el('div', { class: 'st-grid' }, l.map(s => el('a', { class: 'st-card', href: '#student/' + s.id },
+        el('span', { class: 'st-av' }, (s.name || '?').slice(0, 1).toUpperCase()),
+        el('span', { class: 'st-info' }, el('strong', {}, s.name), el('small', {}, [s.schedule, s.book].filter(Boolean).join(' · ') || tzName(s.tz)))))))));
+  }
+  function newStudent() {
+    const s = { id: 'st-' + uid(), kind: 'student', name: 'New student', aliases: [], status: 'Active', tz: 'America/Sao_Paulo', lang: 'en', created: Date.now() };
+    Store.save(s);
+    go('student/' + s.id);
+  }
+  function showStudent(s) {
+    unmountAll();
+    setView('student', 'students');
+    const box = $('#studentPage');
+    const field = (label, key, attrs, kind) => {
+      const inp = kind === 'select'
+        ? el('select', { onchange: e => { s[key] = e.target.value; Store.save(s); } }, attrs.map(([v, l]) => el('option', { value: v, selected: (s[key] || '') === v ? true : null }, l)))
+        : kind === 'area' ? el('textarea', { rows: 3, oninput: e => { s[key] = e.target.value; Store.save(s); } }, s[key] || '')
+          : el('input', Object.assign({ value: s[key] ?? '', oninput: e => { s[key] = attrs && attrs.type === 'number' ? (parseFloat(e.target.value) || 0) : e.target.value; Store.save(s); } }, attrs || {}));
+      if (kind === 'area') inp.value = s[key] || '';
+      return el('label', { class: 'small stf' }, el('b', {}, label), inp);
+    };
+    const nameIn = el('input', { class: 'st-name', value: s.name || '', 'aria-label': 'Student name', oninput: e => { s.name = e.target.value.trim(); Store.save(s); } });
+    const aliasIn = el('input', { value: (s.aliases || []).join(', '), placeholder: 'e.g. Linda (the name in the calendar)', oninput: e => { s.aliases = e.target.value.split(',').map(x => x.trim()).filter(Boolean); Store.save(s); } });
+    const month = today().slice(0, 7);
+    const monthCls = Store.list('class').filter(c => c.status === 'happened' && c.date && c.date.startsWith(month) && studentNames(s).some(nm => sameStudent(nm, c.title || c.gTitle)));
+    const hours = monthCls.reduce((a, c) => a + Math.max(0, ((c.end || c.start) - c.start) / 36e5 || 1), 0);
+    const owed = s.rate ? hours * s.rate : 0;
+    const money = n => (s.currency === 'BRL' ? 'R$ ' : s.currency === 'EUR' ? '€ ' : '$ ') + n.toFixed(2);
+    const upcoming = el('ul', { class: 'tc-list' }, el('li', { class: 'muted small' }, 'Loading…'));
+    const history = pastClasses(s, Date.now(), 6);
+    fill(box,
+      el('div', { class: 'notehead' }, el('a', { class: 'mini', href: '#students' }, '‹ Students'), nameIn,
+        el('a', { class: 'mini wa', href: waLink(s, ''), target: '_blank', rel: 'noopener' }, '💬 WhatsApp'),
+        el('button', { class: 'mini danger', onclick: async () => { if (await ask(`Remove ${s.name} from your students? (Their classes stay in the calendar.)`, 'Remove')) { Store.remove(s.id); go('students'); } } }, 'Remove')),
+      el('div', { class: 'duo' },
+        el('section', { class: 'card' }, el('h2', {}, 'Details'),
+          el('div', { class: 'stform' },
+            field('Status', 'status', STATUSES_ST.map(x => [x, x]), 'select'),
+            field('Their time zone', 'tz', TZS, 'select'),
+            field('Messages in', 'lang', [['en', 'English'], ['pt', 'Portuguese']], 'select'),
+            field('WhatsApp number', 'phone', { inputmode: 'tel', placeholder: '+1 801 555 0100' }),
+            field('Schedule', 'schedule', { placeholder: 'Sat 9–11am · Mon 1–3pm (Utah)' }),
+            field('Book / level', 'book', { placeholder: 'Book 1 · A1' }),
+            field('Tuition per hour', 'rate', { type: 'number', inputmode: 'decimal', step: '0.01', min: '0' }),
+            field('Currency', 'currency', [['USD', 'USD'], ['BRL', 'BRL'], ['EUR', 'EUR']], 'select'),
+            field('Payment method', 'pay', [['', '—'], ['Zelle', 'Zelle'], ['Pix', 'Pix'], ['Venmo', 'Venmo'], ['PayPal', 'PayPal'], ['Wise', 'Wise'], ['Bank transfer', 'Bank transfer'], ['Cash', 'Cash'], ['Through Hello Pro', 'Through Hello Pro']], 'select'),
+            el('label', { class: 'small stf' }, el('b', {}, 'Also called (calendar names)'), aliasIn)),
+          field('Notes', 'notes', null, 'area')),
+        el('section', { class: 'card' }, el('h2', {}, `This month (${fmt(month + '-01', { month: 'long' })})`),
+          el('div', { class: 'st-stats' },
+            el('div', {}, el('b', {}, String(monthCls.length)), el('span', {}, 'classes done')),
+            el('div', {}, el('b', {}, hours.toFixed(1).replace('.0', '')), el('span', {}, 'hours')),
+            el('div', {}, el('b', {}, s.rate ? money(owed) : '—'), el('span', {}, s.rate ? 'tuition so far' : 'add tuition per hour'))),
+          el('p', { class: 'muted small' }, 'Counts classes marked ✓ Done. Mark each class as done on its page or by swiping it.'),
+          el('h2', {}, 'Next classes'), upcoming)),
+      el('section', { class: 'card' }, el('h2', {}, 'Last classes'),
+        history.length ? el('ul', { class: 'st-hist' }, history.map(c => el('li', {},
+          el('a', { href: '#class/' + c.id }, el('b', {}, fmt(c.date, { weekday: 'short', month: 'short', day: 'numeric' }))),
+          c.covered ? el('span', {}, short(c.covered, 220)) : null,
+          c.homework ? el('span', { class: 'muted' }, 'Homework: ' + short(c.homework, 160)) : null)))
+          : el('p', { class: 'muted small' }, 'No class notes yet. They appear here once a class has notes or is marked done.')));
+    const from = today();
+    fetchEvents(from, addDays(from, 21)).then(all => {
+      const evs = visibleEvents(all).filter(e => isClassEvent(e) && (e.end || e.start) > Date.now() && studentFor(e.title) === s).slice(0, 6);
+      fill(upcoming, ...(evs.length ? evs.map(e => classRow(e, { plan: false, whatsapp: true })) : [el('li', { class: 'muted small' }, 'No classes in the next 3 weeks.')]));
+      upcoming.querySelectorAll('.tc-time b').forEach((b, i) => { b.textContent = fmt(iso(new Date(evs[i].start)), { weekday: 'short', day: 'numeric' }) + ' ' + timeOf(evs[i].start); });
+    }).catch(() => fill(upcoming, el('li', { class: 'muted small' }, 'Couldn\'t load the calendar.')));
+    scrollTo(0, 0);
+  }
+  $('#stNew').addEventListener('click', newStudent);
+
+  // ---- Goals (SMART), with Claude's help ----
+  const GOAL_AREAS = [['family', '👨‍👩‍👧 Family'], ['financial', '💰 Financial'], ['intellectual', '🧠 Intellectual'], ['professional', '💼 Professional'], ['education', '🎓 Education'], ['spiritual', '🙏 Spiritual'], ['emotional', '💗 Emotional'], ['social', '🤝 Social'], ['health', '🌿 Health']];
+  const areaName = a => (GOAL_AREAS.find(([k]) => k === a) || [, a])[1];
+  const goalPct = g => { const st = g.steps || []; return st.length ? Math.round(100 * st.filter(s => s.done).length / st.length) : (g.done ? 100 : 0); };
+  function daysLeft(d) { if (!isDate(d)) return ''; const n = Math.round((parse(d) - parse(today())) / 864e5); return n < 0 ? `${-n} days late` : n === 0 ? 'due today' : `${n} days left`; }
+  function showGoals() {
+    unmountAll();
+    setView('goals');
+    const all = Store.list('goal');
+    const box = $('#goalList');
+    fill(box, ...GOAL_AREAS.map(([k, label]) => {
+      const gs = all.filter(g => g.area === k).sort((a, b) => (a.done - b.done) || (a.deadline || '9999').localeCompare(b.deadline || '9999'));
+      return el('section', { class: 'card goal-area' },
+        el('div', { class: 'card-head' }, el('h2', {}, label), el('button', { class: 'mini', onclick: () => openGoal(null, k) }, '+ Goal')),
+        gs.length ? el('div', { class: 'goals' }, gs.map(goalCard)) : el('p', { class: 'muted small' }, 'No goal here yet.'));
+    }));
+  }
+  function goalCard(g) {
+    const pct = goalPct(g);
+    return el('div', { class: 'goal' + (g.done ? ' done' : '') },
+      el('button', { class: 'goal-title', onclick: () => openGoal(g) }, g.done ? '🏆 ' : '', g.title || 'Goal'),
+      el('div', { class: 'goal-bar' }, el('span', { style: `width:${pct}%` })),
+      el('div', { class: 'goal-meta small' }, el('span', {}, pct + '%'), g.deadline ? el('span', {}, '📅 ' + fmt(g.deadline, { month: 'short', day: 'numeric' }) + ' · ' + daysLeft(g.deadline)) : null, g.reward ? el('span', {}, '🎁 ' + short(g.reward, 40)) : null),
+      (g.steps || []).length ? el('ul', { class: 'goal-steps' }, g.steps.map(s => el('li', {},
+        el('button', { class: 'rcheck' + (s.done ? ' on' : ''), 'aria-pressed': String(!!s.done), onclick: () => toggleGoalStep(g, s) }, el('span', { class: 'box' }), el('span', { class: 'label' }, s.text))))) : null);
+  }
+  function toggleGoalStep(g, s) {
+    s.done = !s.done;
+    const was = g.done;
+    g.done = (g.steps || []).length > 0 && g.steps.every(x => x.done);
+    Store.save(g);
+    if (g.done && !was) celebrate(`Goal reached: ${g.title}!` + (g.reward ? ` Time for your reward: ${g.reward} 🎁` : ''));
+    showGoals();
+  }
+  function celebrate(msg) {
+    toast('🎉 ' + msg, 7000);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const layer = el('div', { class: 'confetti', 'aria-hidden': 'true' });
+    const colors = ['#2f5fd0', '#2e9b6a', '#d08a12', '#c2453d', '#8a4fd6', '#0e8a9a'];
+    for (let i = 0; i < 70; i++) layer.append(el('i', { style: `left:${Math.random() * 100}%;background:${colors[i % colors.length]};animation-delay:${Math.random() * 0.6}s;animation-duration:${1.8 + Math.random() * 1.4}s;transform:rotate(${Math.random() * 360}deg)` }));
+    document.body.append(layer);
+    setTimeout(() => layer.remove(), 3800);
+  }
+  let goalDraft = null;
+  function openGoal(g, area) {
+    goalDraft = g ? JSON.parse(JSON.stringify(g)) : { id: 'goal-' + uid(), kind: 'goal', area: area || 'family', title: '', specific: '', measure: '', why: '', start: today(), deadline: '', reward: '', steps: [], done: false, created: Date.now() };
+    $('#goalDlgTitle').textContent = g ? 'Edit goal' : 'New goal';
+    fill($('#gArea'), ...GOAL_AREAS.map(([k, l]) => el('option', { value: k, selected: k === goalDraft.area ? true : null }, l)));
+    for (const [id, key] of [['gTitle', 'title'], ['gSpecific', 'specific'], ['gMeasure', 'measure'], ['gWhy', 'why'], ['gStart', 'start'], ['gDeadline', 'deadline'], ['gReward', 'reward']]) $('#' + id).value = goalDraft[key] || '';
+    $('#gDelete').hidden = !g;
+    $('#gAsk').hidden = !Sample;
+    $('#gMsg').textContent = '';
+    drawGoalSteps();
+    $('#goalDlg').showModal();
+  }
+  function readGoalForm() {
+    for (const [id, key] of [['gArea', 'area'], ['gTitle', 'title'], ['gSpecific', 'specific'], ['gMeasure', 'measure'], ['gWhy', 'why'], ['gStart', 'start'], ['gDeadline', 'deadline'], ['gReward', 'reward']]) goalDraft[key] = $('#' + id).value.trim();
+  }
+  function drawGoalSteps() {
+    fill($('#gSteps'), ...goalDraft.steps.map((s, i) => el('li', { class: 'row' },
+      el('input', { value: s.text, placeholder: 'A small, concrete step', 'aria-label': 'Step ' + (i + 1), oninput: e => { s.text = e.target.value; } }),
+      el('button', { type: 'button', class: 'icon-btn sm', 'aria-label': 'Remove step', onclick: () => { goalDraft.steps.splice(i, 1); drawGoalSteps(); } }, '×'))));
+  }
+  $('#gAddStep').addEventListener('click', () => { goalDraft.steps.push({ id: uid(), text: '', done: false }); drawGoalSteps(); const ins = $('#gSteps').querySelectorAll('input'); ins[ins.length - 1].focus(); });
+  $('#gCancel').addEventListener('click', () => $('#goalDlg').close());
+  $('#gSave').addEventListener('click', () => {
+    readGoalForm();
+    if (!goalDraft.title) { $('#gTitle').focus(); return; }
+    goalDraft.steps = goalDraft.steps.filter(s => (s.text || '').trim());
+    goalDraft.done = goalDraft.steps.length > 0 && goalDraft.steps.every(s => s.done);
+    Store.save(goalDraft);
+    $('#goalDlg').close();
+    showGoals();
+  });
+  $('#gDelete').addEventListener('click', async () => {
+    if (!(await ask('Delete this goal?', 'Delete'))) return;
+    Store.remove(goalDraft.id); $('#goalDlg').close(); showGoals();
+  });
+  $('#gAsk').addEventListener('click', async () => {
+    readGoalForm();
+    const idea = goalDraft.title || goalDraft.specific;
+    if (!idea) { $('#gMsg').textContent = 'Write your idea in "Goal" first, even roughly.'; $('#gTitle').focus(); return; }
+    const btn = $('#gAsk'); btn.disabled = true; $('#gMsg').textContent = 'Claude is planning your goal…';
+    try {
+      const r = await Sample.json(`Help a busy English teacher (she also works at an education company, lives in Brazil, teaches students in Brazil and the US) turn a rough idea into a SMART goal.
+Area of life: ${areaName(goalDraft.area)}. Her idea: "${idea}".${goalDraft.specific ? ' Extra details: ' + goalDraft.specific : ''}${goalDraft.deadline ? ' She wants it done by ' + goalDraft.deadline + '.' : ''}
+Today is ${today()}. Answer in the same language as her idea.
+Reply with only JSON: {"title": short goal name, "specific": exactly what she will achieve, "measure": how she will measure it, "why": why it is relevant to her, "deadline": "YYYY-MM-DD" realistic, "reward": a small meaningful reward, "steps": [4 to 8 small concrete steps in order]}`, { modelTier: 'default', cache: false });
+      if (!r || typeof r !== 'object') throw new Error('empty');
+      for (const k of ['title', 'specific', 'measure', 'why', 'reward']) if (typeof r[k] === 'string' && r[k].trim()) goalDraft[k] = r[k].trim().slice(0, 400);
+      if (isDate(r.deadline)) goalDraft.deadline = r.deadline;
+      if (Array.isArray(r.steps)) goalDraft.steps = goalDraft.steps.concat(r.steps.filter(x => typeof x === 'string' && x.trim()).slice(0, 10).map(text => ({ id: uid(), text: text.trim().slice(0, 200), done: false })));
+      for (const [id, key] of [['gTitle', 'title'], ['gSpecific', 'specific'], ['gMeasure', 'measure'], ['gWhy', 'why'], ['gDeadline', 'deadline'], ['gReward', 'reward']]) $('#' + id).value = goalDraft[key] || '';
+      drawGoalSteps();
+      $('#gMsg').textContent = 'Here’s a plan. Change anything you like, then Save.';
+    } catch (e) {
+      $('#gMsg').textContent = e && e.code === 'not_granted' ? 'Claude isn’t allowed for this planner.' : 'Claude couldn’t plan it right now. Try again, or fill it in yourself.';
+    } finally { btn.disabled = false; }
+  });
+
   function route() { safely('Opening the page', routeInner); }
   function routeInner() {
     const [view, arg, arg2] = currentPath().split('/');
@@ -3984,7 +4275,10 @@ Rules:
     if (recClass && Dict && Dict.active()) Dict.stop().catch(() => {});
     recClass = null;
     cleanup();
+    if (view === 'student' && Store.items.has(arg)) { showStudent(Store.items.get(arg)); return; }
     if (view === 'notes') showLibrary();
+    else if (view === 'students') showStudents();
+    else if (view === 'goals') showGoals();
     else if (view === 'routines') showRoutines();
     else if (view === 'notebooks') showNotebooks();
     else if (view === 'money') showMoney(/^\d{4}-\d\d$/.test(arg || '') ? arg : (state.moneyMonth || today().slice(0, 7)));
@@ -4038,6 +4332,7 @@ Rules:
           (it.kind === 'expense' && isDate(it.date) && typeof it.amount === 'number') ||
           (it.kind === 'notebook' && typeof it.created === 'number') ||
           (it.kind === 'pevent' && typeof it.start === 'number') ||
+          (['student', 'goal'].includes(it.kind) && typeof it.created === 'number') ||
           (it.kind === 'photo' && isDate(it.date)) ||
           (it.kind === 'plan' && isDate(it.date) && Array.isArray(it.items)) ||
           (it.kind === 'config' && it.id.startsWith('cfg-')));

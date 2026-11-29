@@ -23,6 +23,8 @@
       <a href="#calendar" data-nav="calendar">Calendar</a>
       <a href="#notes" data-nav="notes">Studies</a>
       <a href="#routines" data-nav="routines">Routines</a>
+      <a href="#students" data-nav="students">Students</a>
+      <a href="#goals" data-nav="goals">Goals</a>
       <a href="#notebooks" data-nav="notebooks">Notebooks</a>
       <a href="#money" data-nav="money">Money</a>
     </nav>
@@ -75,6 +77,8 @@
         </div>
       </div>
 
+      <section class="card todaycard" id="todayCard"></section>
+
       <section class="card taskcard">
         <div class="card-head">
           <h2><span class="dot task"></span>Tasks</h2>
@@ -88,7 +92,6 @@
 
       <section class="card" id="calCard"></section>
 
-      <section class="card" id="moneyCard"></section>
 
       <section class="card" id="studyCard" hidden></section>
 
@@ -100,10 +103,31 @@
         <div id="dayNotes" class="nb-grid nb-small"></div>
       </section>
 
-      <div class="duo">
-        <section class="card" id="photoCard"></section>
-        <section class="card" id="gratCard"></section>
+      <details class="daymore" id="dayMore">
+        <summary>More for today: money · picture · gratitude</summary>
+        <section class="card" id="moneyCard"></section>
+        <div class="duo">
+          <section class="card" id="photoCard"></section>
+          <section class="card" id="gratCard"></section>
+        </div>
+      </details>
+    </section>
+
+    <!-- STUDENTS -->
+    <section id="view-students" class="view">
+      <div class="libhead">
+        <h1>Students</h1>
+        <span class="head-actions"><button class="mini primary" id="stNew">+ New student</button></span>
       </div>
+      <div id="studentList"></div>
+      <p id="stEmpty" class="empty" hidden>No students yet. Tap <b>+ New student</b>.</p>
+    </section>
+    <section id="view-student" class="view"><div id="studentPage"></div></section>
+
+    <!-- GOALS -->
+    <section id="view-goals" class="view">
+      <div class="libhead"><h1>Goals</h1><span class="muted small">Family and personal goals · SMART: specific, measurable, relevant, with a deadline and a reward</span></div>
+      <div id="goalList" class="goal-grid"></div>
     </section>
 
     <!-- NOTEBOOKS -->
@@ -499,6 +523,35 @@
   </dialog>
 
   <!-- EXPENSE / INCOME -->
+  <dialog id="goalDlg" class="wide">
+    <form method="dialog" class="dlg" autocomplete="off" onsubmit="return false">
+      <h2 id="goalDlgTitle">New goal</h2>
+      <div class="evrow">
+        <label class="small"><b>Area</b><select id="gArea"></select></label>
+        <label class="small" style="flex:2"><b>Goal</b><input id="gTitle" placeholder="e.g. Save for a trip with my daughter" /></label>
+      </div>
+      <button type="button" class="mini primary" id="gAsk">✦ Plan it with Claude</button>
+      <p id="gMsg" class="muted small"></p>
+      <label class="small"><b>Specific: what exactly will I achieve?</b><textarea id="gSpecific" rows="2"></textarea></label>
+      <label class="small"><b>Measurable: how will I know I did it?</b><input id="gMeasure" /></label>
+      <label class="small"><b>Relevant: why does it matter to me?</b><input id="gWhy" /></label>
+      <div class="evrow">
+        <label class="small"><b>Start</b><input type="date" id="gStart" /></label>
+        <label class="small"><b>Deadline</b><input type="date" id="gDeadline" /></label>
+      </div>
+      <label class="small"><b>Reward when I finish 🎁</b><input id="gReward" placeholder="e.g. A spa afternoon" /></label>
+      <b class="small">Steps</b>
+      <ol id="gSteps" class="steps"></ol>
+      <button type="button" class="mini" id="gAddStep">+ Add a step</button>
+      <div class="dlg-actions">
+        <button type="button" class="mini danger" id="gDelete">Delete</button>
+        <span style="flex:1"></span>
+        <button type="button" class="mini" id="gCancel">Cancel</button>
+        <button type="button" class="mini primary" id="gSave">Save</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="expenseDlg">
     <form method="dialog" class="dlg" id="expenseForm" autocomplete="off">
       <h2 id="exDlgTitle">New expense</h2>
