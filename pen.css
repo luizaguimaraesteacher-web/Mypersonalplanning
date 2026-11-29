@@ -1003,3 +1003,7 @@ body.view-notebooks #toolbar, body.view-notebook #toolbar { display: none; }
 .fv-tip { color: #77736b; margin: 0; }
 body.focusing { overflow: hidden; }
 body.focusing #toolbar { display: none; }
+
+.st-wasent { background: #e3f7ea; color: #1b7a43; }
+.events.timed .what .evtitle .st-wasent { color: #1b7a43; }
+.mini.wa.sent { background: #fff; color: #1b7a43; border-color: #bfe8cf; }

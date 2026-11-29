@@ -46,7 +46,7 @@
   }
 
   // Any error is shown on screen (iPad has no console), so a problem can be reported instead of buttons silently doing nothing.
-  const BUILD = 'b38';
+  const BUILD = 'b39';
   let errShown = 0;
   function showErr(where, err) {
     console.warn(where, err);
@@ -596,7 +596,7 @@
       if (it.kind === 'note' && !inked && !it.subject && !it.bg) Store.remove(it.id);
       if (it.kind === 'gratitude' && !inked) Store.remove(it.id);
       if (it.kind === 'tasknote' && (!inked || !Store.items.has(it.taskId))) Store.remove(it.id);
-      if (it.kind === 'class' && !it.status && !it.confirmed && !hasNotes(it) && !it.gMoved && !it.gCancelled && (it.eventId || !it.title)) Store.remove(it.id);
+      if (it.kind === 'class' && !it.status && !it.confirmed && !it.waSent && !hasNotes(it) && !it.gMoved && !it.gCancelled && (it.eventId || !it.title)) Store.remove(it.id);
     }
   }
 
@@ -2158,7 +2158,8 @@ function send(o) {
         el('span', { class: 'evtitle' },
           el('strong', { class: ev.busy ? 'busyname' : null }, ev.busy ? 'Busy' : ev.title || '(No title)'),
           rec && rec.status ? el('span', { class: 'st st-' + rec.status }, statusLabel(rec.status, !isClassCal(ev.calId))) : rec && hasNotes(rec) ? el('span', { class: 'st st-notes' }, 'Notes ✓') : null,
-          rec && rec.confirmed && !rec.status ? el('span', { class: 'st st-confirmed', title: 'The student confirmed' }, '👍 Confirmed') : null),
+          rec && rec.confirmed && !rec.status ? el('span', { class: 'st st-confirmed', title: 'The student confirmed' }, '👍 Confirmed') : null,
+          rec && rec.waSent && !rec.confirmed && !rec.status ? el('span', { class: 'st st-wasent', title: 'Confirmation sent ' + dayTime(rec.waSent) }, '💬 Message sent') : null),
         sub ? el('span', { class: 'evsub' }, sub) : null];
       const isPast = ev.end && ev.end < now;
       const li = el('li', { class: 'swipe ' + (isPast ? 'past' : next.has(ev) ? 'next' : '') + (ev.movedTo || isCancelled(ev) ? ' movedaway' : '') + (others ? ' clash' : '') + (shown.has(ev) ? '' : isPast ? ' earlier' : ' more'), hidden: shown.has(ev) ? null : true });
@@ -4022,12 +4023,16 @@ Rules:
       el('span', { class: 'tc-time' }, el('b', {}, timeOf(ev.start)), other ? el('small', {}, other) : null),
       el('div', { class: 'tc-main' },
         el('button', { class: 'tc-name', onclick: () => openClassFor(ev) }, s ? s.name : ev.title || 'Class',
-          rec && rec.status === 'happened' ? el('span', { class: 'st st-happened' }, '✓ Done') : null),
+          rec && rec.status === 'happened' ? el('span', { class: 'st st-happened' }, '✓ Done') : null,
+          rec && rec.waSent && !conf && rec.status !== 'happened' ? el('span', { class: 'st st-wasent', title: 'Confirmation sent ' + dayTime(rec.waSent) }, '💬 Message sent') : null),
         plan ? el('span', { class: 'tc-plan' }, plan) : null),
       el('div', { class: 'tc-acts' },
         past ? null : el('button', { class: 'mini tc-conf' + (conf ? ' on' : ''), 'aria-pressed': String(conf), title: conf ? 'Confirmed: tap to undo' : 'Mark as confirmed',
           onclick: () => { toggleConfirmed(ev); renderTodayCard(); } }, conf ? '👍 Confirmed' : '👍 Confirm'),
-        opts.whatsapp && !conf ? el('a', { class: 'mini wa', href: waLink(s, confirmText(ev, s)), target: '_blank', rel: 'noopener', title: 'Open WhatsApp with a confirmation message' }, '💬 WhatsApp') : null,
+        opts.whatsapp && !conf ? el('a', { class: 'mini wa' + (rec && rec.waSent ? ' sent' : ''), href: waLink(s, confirmText(ev, s)), target: '_blank', rel: 'noopener',
+          title: rec && rec.waSent ? `Message sent ${dayTime(rec.waSent)}. Tap to send again.` : 'Open WhatsApp with a confirmation message',
+          onclick: () => { const c = recFor(ev); c.waSent = Date.now(); Store.save(c); setTimeout(() => { if (document.body.classList.contains('view-day')) renderTodayCard(); else if (document.body.classList.contains('view-student')) route(); }, 400); } },
+          rec && rec.waSent ? '💬 Sent ✓' : '💬 WhatsApp') : null,
         s ? el('a', { class: 'mini', href: '#student/' + s.id, title: 'Student page' }, '👤') : null));
   }
   function greeting() {
