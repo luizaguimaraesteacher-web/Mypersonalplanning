@@ -46,7 +46,7 @@
   }
 
   // Any error is shown on screen (iPad has no console), so a problem can be reported instead of buttons silently doing nothing.
-  const BUILD = 'b37';
+  const BUILD = 'b38';
   let errShown = 0;
   function showErr(where, err) {
     console.warn(where, err);
@@ -1052,6 +1052,7 @@
         el('div', { class: 'week' }, week),
         el('span', { class: 'streak' + (s ? ' hot' : '') }, streakText(s)),
         EMBED && date >= today() && done < items.length ? el('button', { class: 'mini', title: 'Find a free time in your calendar for a step you haven\'t done', onclick: () => openFindTime(which, items.find(i => !isDone(date, i.id)), date) }, '⏱ Find a time') : null,
+        el('button', { class: 'mini', title: 'Start a timer for this routine', onclick: () => startFocus(which, routineMins(which)) }, '⏱ Start'),
         el('button', { class: 'mini', onclick: () => editRoutine(which) }, 'Edit')));
   }
 
@@ -4051,6 +4052,7 @@ Rules:
         el('div', { class: 'gm-chips' },
           el('a', { class: 'gm-chip', href: '#routines' }, `☀︎ ${m ? '🔥 ' + m + '-day' : 'no'} morning streak`),
           el('a', { class: 'gm-chip', href: '#routines' }, `☾ ${n ? '🔥 ' + n + '-day' : 'no'} night streak`),
+          el('button', { class: 'gm-chip', onclick: () => Focus ? showFocus() : openFocusPicker() }, focusMinsToday() ? `⏱ ${focusMinsToday()} min focused today` : '⏱ Start a focus time'),
           f ? el('a', { class: 'gm-chip focus', href: '#goals', title: f.goal.title }, `🎯 Today's step: ${short(f.step.text, 60)}`) : el('a', { class: 'gm-chip', href: '#goals' }, '🎯 Set a goal'))));
     }
     const listBox = el('div', { class: 'tc-box' }, el('p', { class: 'muted small' }, 'Loading classes…'));
@@ -4259,6 +4261,119 @@ Reply with only JSON: {"title": short goal name, "specific": exactly what she wi
     } finally { btn.disabled = false; }
   });
 
+  // =====================================================================
+  // Focus time: one big countdown for what matters (and routine timers)
+  // =====================================================================
+  const FOCUS_KINDS = [['class', '🧑‍🏫 Prepare classes'], ['students', '🌱 Find new students'], ['study', '📚 Study'], ['review', '📝 Review my day'], ['work', '💼 Work task'],
+    ['morning', '☀︎ Morning routine'], ['night', '☾ Night routine · skincare'], ['other', '✨ Something else']];
+  const focusName = k => (FOCUS_KINDS.find(([x]) => x === k) || [, 'Focus'])[1];
+  // minutes for the steps still to do today
+  const routineMins = which => stepsOn(which, today()).filter(s => !isDone(today(), s.id)).reduce((a, s) => a + (s.mins || 5), 0) || 10;
+  let Focus = lsGet('pp-focus', null);   // { kind, label, mins, endAt, pausedLeft }
+  let focusTick = 0, wakeLock = null;
+  const focusLeft = () => !Focus ? 0 : Focus.pausedLeft != null ? Focus.pausedLeft : Math.max(0, Focus.endAt - Date.now());
+  const mmssFocus = ms => { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, r = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`; };
+  function saveFocus() { lsSet('pp-focus', Focus); }
+  function openFocusPicker() {
+    const dlg = $('#focusDlg');
+    let kind = Focus ? Focus.kind : 'class', mins = 25;
+    const minsFor = k => k === 'morning' || k === 'night' ? routineMins(k) : k === 'review' ? 15 : 25;
+    const draw = () => {
+      fill($('#fcKinds'), ...FOCUS_KINDS.map(([k, l]) => el('button', { type: 'button', class: 'fc-kind' + (k === kind ? ' on' : ''), onclick: () => { kind = k; mins = minsFor(k); draw(); } }, l)));
+      fill($('#fcMins'), ...[...new Set([15, 25, 45, 60, minsFor(kind)])].sort((a, b) => a - b).map(m => el('button', { type: 'button', class: 'fc-min' + (m === mins ? ' on' : ''), onclick: () => { mins = m; draw(); } }, m + ' min')));
+      $('#fcLabel').hidden = kind !== 'other' && kind !== 'work';
+    };
+    $('#fcLabel').value = '';
+    draw();
+    $('#fcStart').onclick = () => { dlg.close(); startFocus(kind, mins, $('#fcLabel').value.trim()); };
+    $('#fcCancel').onclick = () => dlg.close();
+    dlg.showModal();
+  }
+  function startFocus(kind, mins, label) {
+    Focus = { kind, label: label || '', mins, endAt: Date.now() + mins * 60e3, pausedLeft: null, started: Date.now() };
+    saveFocus();
+    try { beep(0.0001); } catch { /* unlock audio on this tap */ }
+    showFocus();
+  }
+  function showFocus() {
+    if (!Focus) return;
+    const ov = $('#focusView');
+    ov.hidden = false;
+    document.body.classList.add('focusing');
+    $('#fvWhat').textContent = Focus.label ? `${focusName(Focus.kind)} · ${Focus.label}` : focusName(Focus.kind);
+    const which = Focus.kind === 'morning' || Focus.kind === 'night' ? Focus.kind : null;
+    const steps = $('#fvSteps');
+    steps.hidden = !which;
+    if (which) {
+      const d = today();
+      fill(steps, ...stepsOn(which, d).map(s => el('li', {}, el('button', { class: 'rcheck' + (isDone(d, s.id) ? ' on' : ''), onclick: e => { toggleStep(d, s.id); e.currentTarget.classList.toggle('on', isDone(d, s.id)); if (fullDay(which, d)) { celebrate(`${RT[which].title} done! ${streakText(streak(which))}`); } } },
+        el('span', { class: 'box' }), el('span', { class: 'label' }, s.label, s.mins ? el('small', { class: 'muted' }, ` · ${s.mins} min`) : null)))));
+    }
+    if ('wakeLock' in navigator && !wakeLock) navigator.wakeLock.request('screen').then(l => { wakeLock = l; l.addEventListener('release', () => { wakeLock = null; }); }).catch(() => {});
+    tickFocus();
+  }
+  function tickFocus() {
+    clearTimeout(focusTick);
+    if (!Focus) return;
+    const left = focusLeft(), total = Focus.mins * 60e3;
+    $('#fvTime').textContent = mmssFocus(left);
+    $('#fvRing').style.setProperty('--p', String(1 - left / total));
+    $('#fvPause').textContent = Focus.pausedLeft != null ? '▶ Resume' : '❚❚ Pause';
+    const pill = $('#focusPill');
+    pill.hidden = !$('#focusView').hidden ? true : false;
+    pill.textContent = '⏱ ' + mmssFocus(left);
+    if (left <= 0 && Focus.pausedLeft == null) { finishFocus(true); return; }
+    focusTick = setTimeout(tickFocus, 500);
+  }
+  function hideFocus() {
+    $('#focusView').hidden = true;
+    document.body.classList.remove('focusing');
+    if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+    tickFocus();
+  }
+  function finishFocus(timeUp) {
+    clearTimeout(focusTick);
+    const f = Focus;
+    if (!f) return;
+    const spent = Math.round(((f.mins * 60e3) - focusLeft()) / 60e3);
+    if (spent >= 1) Store.save({ id: 'fs-' + uid(), kind: 'focus', date: today(), what: f.kind, label: f.label || '', mins: spent, created: Date.now() });
+    Focus = null; saveFocus();
+    $('#focusPill').hidden = true;
+    hideFocus();
+    if (timeUp) { beep(); celebrate(`Focus time done: ${spent} min of ${focusName(f.kind).replace(/^\S+\s/, '')}. Take a short break 🌿`); }
+    else if (spent >= 1) toast(`Saved ${spent} min of focus.`);
+    if (document.body.classList.contains('view-day')) safely("Today's classes", () => renderTodayCard());
+  }
+  // a soft two-note chime (plays only after a tap on the page, as browsers require)
+  let audioCtx = null;
+  function beep(vol) {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = audioCtx.currentTime;
+    for (const [f, d] of [[660, 0], [880, 0.28]]) {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = f; o.type = 'sine';
+      g.gain.setValueAtTime(0, t0 + d); g.gain.linearRampToValueAtTime(vol ?? 0.25, t0 + d + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.9);
+      o.connect(g).connect(audioCtx.destination); o.start(t0 + d); o.stop(t0 + d + 1);
+    }
+  }
+  const focusMinsToday = () => Store.list('focus').filter(x => x.date === today()).reduce((a, x) => a + (x.mins || 0), 0);
+  $('#focusBtn').addEventListener('click', () => { if (Focus) showFocus(); else openFocusPicker(); });
+  $('#focusPill').addEventListener('click', showFocus);
+  $('#fvHide').addEventListener('click', hideFocus);
+  $('#fvStop').addEventListener('click', () => finishFocus(false));
+  $('#fvPause').addEventListener('click', () => {
+    if (!Focus) return;
+    if (Focus.pausedLeft != null) { Focus.endAt = Date.now() + Focus.pausedLeft; Focus.pausedLeft = null; } else Focus.pausedLeft = focusLeft();
+    saveFocus(); tickFocus();
+  });
+  $('#fvMore').addEventListener('click', () => {
+    if (!Focus) return;
+    Focus.mins += 5;
+    if (Focus.pausedLeft != null) Focus.pausedLeft += 5 * 60e3; else Focus.endAt += 5 * 60e3;
+    saveFocus(); tickFocus();
+  });
+  if (Focus) tickFocus();
+
   function route() { safely('Opening the page', routeInner); }
   function routeInner() {
     const [view, arg, arg2] = currentPath().split('/');
@@ -4333,6 +4448,7 @@ Reply with only JSON: {"title": short goal name, "specific": exactly what she wi
           (it.kind === 'notebook' && typeof it.created === 'number') ||
           (it.kind === 'pevent' && typeof it.start === 'number') ||
           (['student', 'goal'].includes(it.kind) && typeof it.created === 'number') ||
+          (it.kind === 'focus' && isDate(it.date)) ||
           (it.kind === 'photo' && isDate(it.date)) ||
           (it.kind === 'plan' && isDate(it.date) && Array.isArray(it.items)) ||
           (it.kind === 'config' && it.id.startsWith('cfg-')));

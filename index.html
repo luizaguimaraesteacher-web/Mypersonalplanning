@@ -28,6 +28,8 @@
       <a href="#notebooks" data-nav="notebooks">Notebooks</a>
       <a href="#money" data-nav="money">Money</a>
     </nav>
+    <button class="focusbtn" id="focusBtn" title="Focus time">⏱<span class="hub-long"> Focus</span></button>
+    <button class="focuspill" id="focusPill" hidden></button>
     <a class="hubbtn" href="https://claude.ai/artifact/MREnPXLS7mhgCieWR1TRkz" target="_blank" rel="noopener" title="Open Hello Pro Hub"><span class="hub-long">Hello Pro Hub</span><span class="hub-short">Hub</span> ↗</a>
     <details class="menu">
       <summary aria-label="More">•••</summary>
@@ -523,6 +525,33 @@
   </dialog>
 
   <!-- EXPENSE / INCOME -->
+  <div id="focusView" class="focusview" hidden>
+    <div class="fv-inner">
+      <p id="fvWhat" class="fv-what"></p>
+      <div id="fvRing" class="fv-ring"><span id="fvTime" class="fv-time">25:00</span></div>
+      <ul id="fvSteps" class="routine fv-steps" hidden></ul>
+      <div class="fv-acts">
+        <button class="mini" id="fvPause">❚❚ Pause</button>
+        <button class="mini" id="fvMore">+5 min</button>
+        <button class="mini" id="fvStop">■ Stop</button>
+        <button class="mini" id="fvHide">Hide</button>
+      </div>
+      <p class="fv-tip">Just this one thing. Everything else can wait 🌿</p>
+    </div>
+  </div>
+
+  <dialog id="focusDlg" class="wide">
+    <form method="dialog" class="dlg" onsubmit="return false">
+      <h2>⏱ Focus time</h2>
+      <p class="muted small">What are you focusing on?</p>
+      <div id="fcKinds" class="fc-grid"></div>
+      <input id="fcLabel" placeholder="What exactly? (optional)" hidden />
+      <p class="muted small">For how long?</p>
+      <div id="fcMins" class="fc-row"></div>
+      <div class="dlg-actions"><span style="flex:1"></span><button type="button" class="mini" id="fcCancel">Cancel</button><button type="button" class="mini primary" id="fcStart">Start</button></div>
+    </form>
+  </dialog>
+
   <dialog id="goalDlg" class="wide">
     <form method="dialog" class="dlg" autocomplete="off" onsubmit="return false">
       <h2 id="goalDlgTitle">New goal</h2>

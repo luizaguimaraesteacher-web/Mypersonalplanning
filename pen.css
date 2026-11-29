@@ -982,3 +982,24 @@ body.view-notebooks #toolbar, body.view-notebook #toolbar { display: none; }
 .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 1000; overflow: hidden; }
 .confetti i { position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px; animation: conf-fall linear forwards; }
 @keyframes conf-fall { to { top: 105vh; transform: rotate(720deg) translateX(40px); } }
+
+/* ---- focus time ---- */
+.focusbtn, .focuspill { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.focuspill { background: #2f5fd0; color: #fff; border-color: #2f5fd0; font-variant-numeric: tabular-nums; }
+.fc-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.fc-kind, .fc-min { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.fc-kind.on, .fc-min.on { background: #2f5fd0; color: #fff; border-color: #2f5fd0; }
+.fc-row { display: flex; flex-wrap: wrap; gap: 8px; }
+#fcLabel { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; }
+.focusview { position: fixed; inset: 0; z-index: 900; background: #f3f1ec; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); overflow-y: auto; }
+.fv-inner { width: min(560px, 100%); display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+.fv-what { font-size: 20px; font-weight: 700; margin: 0; color: #2b2a28; }
+.fv-ring { --p: 0; width: min(78vw, 340px); aspect-ratio: 1; max-width: 100%; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(closest-side, #f3f1ec 86%, transparent 87% 100%), conic-gradient(#2f5fd0 calc(var(--p) * 360deg), #dcd7cc 0); }
+.fv-time { font-size: clamp(56px, 18vw, 96px); font-weight: 800; font-variant-numeric: tabular-nums; color: #2b2a28; letter-spacing: -2px; }
+.fv-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.fv-acts .mini { font-size: 16px; padding: 10px 16px; }
+.fv-steps { width: 100%; text-align: left; background: #fff; border-radius: 16px; padding: 6px 14px; }
+.fv-tip { color: #77736b; margin: 0; }
+body.focusing { overflow: hidden; }
+body.focusing #toolbar { display: none; }
