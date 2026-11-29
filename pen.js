@@ -46,7 +46,7 @@
   }
 
   // Any error is shown on screen (iPad has no console), so a problem can be reported instead of buttons silently doing nothing.
-  const BUILD = 'b35';
+  const BUILD = 'b36';
   let errShown = 0;
   function showErr(where, err) {
     console.warn(where, err);
@@ -610,8 +610,6 @@
     $('#dayDate').textContent = fmt(date, { month: 'long', day: 'numeric', year: 'numeric' });
     $('#dayRel').textContent = date === t ? 'Today' : date === addDays(t, -1) ? 'Yesterday' : date === addDays(t, 1) ? 'Tomorrow' : '';
     $('#datePick').value = date;
-    safely('Morning routine', () => renderRoutineCard('morning'));
-    safely('Night routine', () => renderRoutineCard('night'));
     safely('Calendar', () => renderCalendar());
     safely('Study plan', () => renderStudyCard());
     safely('Tasks', () => renderTasks());
@@ -1025,14 +1023,15 @@
   }
   const streakText = n => n ? `🔥 ${n}-day streak` : 'No streak yet';
 
+  let routineDate = null;   // the day the Routines tab checklists show (today unless you tap another day)
   function renderRoutineCard(which) {
     const card = $('#' + which + 'Card');
-    const date = state.date, items = stepsOn(which, date), info = RT[which];
+    const date = routineDate, items = stepsOn(which, date), info = RT[which];
     const done = doneCount(which, date);
     const week = [];
     for (let i = 6; i >= 0; i--) {
       const d = addDays(date, -i), c = doneCount(which, d), n = stepsOn(which, d).length;
-      week.push(el('a', { href: '#day/' + d, class: d === date ? 'cur' : '', title: fmt(d, { weekday: 'long', month: 'short', day: 'numeric' }) },
+      week.push(el('a', { href: '#routines', class: d === date ? 'cur' : '', title: fmt(d, { weekday: 'long', month: 'short', day: 'numeric' }), onclick: e => { e.preventDefault(); routineDate = d; showRoutines(); } },
         el('span', { class: 'pip' + (n && c === n ? ' full' : c ? ' part' : '') }),
         fmt(d, { weekday: 'narrow' })));
     }
@@ -1045,7 +1044,7 @@
         ? el('ul', { class: 'routine' }, items.map(i => el('li', {},
           el('button', {
             class: 'rcheck' + (isDone(date, i.id) ? ' on' : ''), 'aria-pressed': String(isDone(date, i.id)),
-            onclick: () => { toggleStep(date, i.id); renderRoutineCard(which); if (fullDay(which, date)) toast(`${info.title} done! ${streakText(streak(which))}`); },
+            onclick: () => { toggleStep(date, i.id); showRoutines(); if (fullDay(which, date)) toast(`${info.title} done! ${streakText(streak(which))}`); },
           }, el('span', { class: 'box' }), el('span', { class: 'label' }, i.label, i.days && i.days.length ? el('small', { class: 'muted' }, ' · ' + daysText(i.days)) : null)))))
         : el('p', { class: 'muted small' }, 'No steps yet. Tap Edit to add some.'),
       el('div', { class: 'routine-foot' },
@@ -1098,6 +1097,10 @@
   function showRoutines() {
     unmountAll();
     setView('routines');
+    if (!routineDate || routineDate > today()) routineDate = today();
+    $('#routineDay').textContent = routineDate === today() ? 'Today' : fmt(routineDate, { weekday: 'long', month: 'long', day: 'numeric' }) + ' · tap today’s letter to go back';
+    safely('Morning routine', () => renderRoutineCard('morning'));
+    safely('Night routine', () => renderRoutineCard('night'));
     const N = 30, t = today();
     const dates = Array.from({ length: N }, (_, i) => addDays(t, i - N + 1));
     const cols = `minmax(110px, 180px) repeat(${N}, minmax(14px, 1fr))`;

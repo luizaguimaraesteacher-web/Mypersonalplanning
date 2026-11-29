@@ -75,11 +75,6 @@
         </div>
       </div>
 
-      <div class="duo routines-duo">
-        <section class="card" id="morningCard"></section>
-        <section class="card" id="nightCard"></section>
-      </div>
-
       <section class="card taskcard">
         <div class="card-head">
           <h2><span class="dot task"></span>Tasks</h2>
@@ -161,7 +156,12 @@
 
     <!-- ROUTINE TRACKER -->
     <section id="view-routines" class="view">
-      <div class="libhead"><h1>Routines</h1><span class="muted small">Last 30 days · tap a square to change it</span></div>
+      <div class="libhead"><h1>Routines</h1><span id="routineDay" class="muted small"></span></div>
+      <div class="duo routines-duo">
+        <section class="card" id="morningCard"></section>
+        <section class="card" id="nightCard"></section>
+      </div>
+      <h2 class="trackhead">Last 30 days <span class="muted small">· tap a square to change it</span></h2>
       <div id="routineTrack"></div>
     </section>
 

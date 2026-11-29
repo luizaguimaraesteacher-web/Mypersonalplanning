@@ -41,7 +41,7 @@ There are two ways to open it:
 - **Notes PDFs**: **⤓ Notes PDF** on each plan (and on its card) compiles that plan's written notes in topic order; **⤓ All notes PDF** on the Studies tab compiles every plan (each with a title page).
 - **Hello Pro Hub**: the button at the top opens the Hub.
 - **Notes to PDF**: **⤓ PDF** on a notebook, a notebook page or a plan's Notes turns your handwritten notes into an A4 PDF.
-- **Routines tab**: the last 30 days of each routine, step by step, with your streak and how many full days you managed this week and this month. Tap a square to fill in a day you forgot.
+- **Routines tab**: today's **morning and night checklists** (tick each step; tap a letter under a checklist to fill in an earlier day), then the last 30 days of each routine, step by step, with your streak and how many full days you managed this week and this month. Tap a square to fill in a day you forgot.
 - **Google Calendar**: tap **Connect Google Calendar** on the Calendar card (or ••• → Google Calendar connection) and follow the steps. You copy a small script into script.google.com, deploy it as a web app, and paste its link back into the planner. After that, each day shows that day's events. The script only reads your calendars, and the link is private to you: don't share it.
 - **Pen tools** (bar at the bottom): pen, highlighter, eraser, 5 ink colours, 3 sizes, undo and redo. The Pencil writes and your finger scrolls; tap the hand button if you also want to write with a finger.
 
