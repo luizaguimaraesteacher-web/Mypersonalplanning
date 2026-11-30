@@ -1009,3 +1009,12 @@ body.focusing #toolbar { display: none; }
 .mini.wa.sent { background: #fff; color: #1b7a43; border-color: #bfe8cf; }
 
 .dayplan { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fffdf8; }
+
+/* ---- Noteful ---- */
+.nbapp { margin-bottom: 16px; }
+.nbapp-row { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.nbapp-open { flex: none; background: #2b2a28; color: #fff; text-decoration: none; font-weight: 700; font-size: 17px; padding: 12px 20px; border-radius: 14px; }
+.nbapp-help { flex: 1; min-width: 220px; font-size: 14px; }
+.nbapp-help summary { cursor: pointer; color: #2f5fd0; margin-top: 4px; }
+.nbapp-help ol { margin: 6px 0; padding-left: 20px; }
+.confirmall { display: inline-block; margin: 2px 0 6px; }

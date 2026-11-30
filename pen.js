@@ -46,7 +46,7 @@
   }
 
   // Any error is shown on screen (iPad has no console), so a problem can be reported instead of buttons silently doing nothing.
-  const BUILD = 'b42';
+  const BUILD = 'b43';
   let errShown = 0;
   function showErr(where, err) {
     console.warn(where, err);
@@ -260,9 +260,26 @@
   // ---------- drawing ----------
   const penWidth = (w, p) => w * (0.45 + 0.85 * p);
 
-  const DP_START = 6, DP_END = 24, DP_HOUR = 110, DP_TOP = 14, DP_X = 104;
-  const dpY = hr => DP_TOP + (hr - DP_START) * DP_HOUR;
-  const DP_H = dpY(DP_END) + 16;
+  // Plan my day: 6 am to midnight. New sheets use compact hours; older sheets keep the size they were written at.
+  const DP_START = 6, DP_END = 24, DP_TOP = 14, DP_X = 104, DP_HOUR_NEW = 66, DP_HOUR_OLD = 110;
+  const dpHour = dp => dp.hourH || DP_HOUR_OLD;
+  const dpHeight = hh => DP_TOP + (DP_END - DP_START) * hh + 16;
+  function drawHourGrid(ctx, hh, h) {
+    for (let hr = DP_START; hr <= DP_END; hr++) {
+      const y = DP_TOP + (hr - DP_START) * hh;
+      ctx.strokeStyle = '#d9d3c7'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(LW, y); ctx.stroke();
+      if (hr < DP_END) {
+        ctx.strokeStyle = '#eeeae2'; ctx.setLineDash([5, 7]);
+        ctx.beginPath(); ctx.moveTo(DP_X, y + hh / 2); ctx.lineTo(LW, y + hh / 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#9a9488'; ctx.font = `600 ${hh < 80 ? 19 : 22}px -apple-system, sans-serif`;
+        ctx.fillText(hr === 12 ? '12 pm' : hr > 12 ? (hr - 12) + ' pm' : hr + ' am', 8, y + (hh < 80 ? 24 : 28));
+      }
+    }
+    ctx.strokeStyle = '#e6dfd2'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(DP_X - 8, 0); ctx.lineTo(DP_X - 8, h); ctx.stroke();
+  }
   function drawPaper(ctx, kind, h) {
     ctx.fillStyle = '#fffdf8';
     ctx.fillRect(0, 0, LW, h);
@@ -292,22 +309,6 @@
       for (let y = 40; y < h; y += 40) { ctx.moveTo(0, y); ctx.lineTo(LW, y); }
       for (let x = 40; x < LW; x += 40) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
       ctx.stroke();
-    } else if (kind === 'hours') {
-      // a plan by the hour: 6 am to midnight, a line every half hour
-      for (let hr = DP_START; hr <= DP_END; hr++) {
-        const y = dpY(hr);
-        ctx.strokeStyle = '#d9d3c7'; ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(LW, y); ctx.stroke();
-        if (hr < DP_END) {
-          ctx.strokeStyle = '#eeeae2'; ctx.setLineDash([5, 7]);
-          ctx.beginPath(); ctx.moveTo(DP_X, y + DP_HOUR / 2); ctx.lineTo(LW, y + DP_HOUR / 2); ctx.stroke();
-          ctx.setLineDash([]);
-        }
-        ctx.fillStyle = '#9a9488'; ctx.font = '600 22px -apple-system, sans-serif';
-        if (hr < DP_END) ctx.fillText(hr === 12 ? '12 pm' : hr > 12 ? (hr - 12) + ' pm' : hr + ' am', 8, y + 28);
-      }
-      ctx.strokeStyle = '#e6dfd2'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(DP_X - 8, 0); ctx.lineTo(DP_X - 8, h); ctx.stroke();
     } else if (kind === 'dots') {
       ctx.fillStyle = '#c9c4b9';
       for (let y = 40; y < h; y += 40) for (let x = 40; x < LW; x += 40) ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
@@ -828,9 +829,25 @@
   const NB_COLORS = ['#2856c8', '#1d8a5a', '#c8372d', '#8a4fd6', '#d08a12', '#0e8a9a', '#5b6778'];
   const notebooks = () => Store.list('notebook').sort((a, b) => (b.used || b.created) - (a.used || a.created));
   const pagesOf = id => Store.list('note').filter(n => n.notebookId === id).sort((a, b) => (a.order ?? a.created) - (b.order ?? b.created));
+  // Noteful (or another notes app) opens through an Apple Shortcut, since it has no web link of its own
+  const notesApp = () => Config.get('notesApp', { name: 'Noteful', shortcut: 'Open Noteful' });
+  const shortcutUrl = name => 'shortcuts://run-shortcut?name=' + encodeURIComponent(name);
+  function renderNotesApp() {
+    const app = notesApp(), box = $('#nbApp');
+    if (!box) return;
+    fill(box, el('div', { class: 'nbapp-row' },
+      el('a', { class: 'nbapp-open', href: shortcutUrl(app.shortcut), title: 'Runs your Apple Shortcut "' + app.shortcut + '"' }, '✍️ Open ' + app.name),
+      el('div', { class: 'nbapp-help' },
+        el('b', {}, 'Write in ' + app.name + ' for the best Pencil feel.'),
+        el('details', {}, el('summary', {}, 'First time? Set it up (1 minute)'),
+          el('ol', {}, el('li', {}, 'Open the Shortcuts app on your iPad and tap +.'), el('li', {}, 'Add the action "Open App" and choose ' + app.name + '.'),
+            el('li', {}, 'Name the shortcut exactly "' + app.shortcut + '" and tap Done.'), el('li', {}, 'Come back here and tap ✍️ Open ' + app.name + '. The first time, iPad asks to allow it.')),
+          el('p', { class: 'small muted' }, 'To send planner pages to ' + app.name + ', tap ⤓ PDF on a notebook, then in Files share it to ' + app.name + '. To bring pages back, export a PDF from ' + app.name + ' and use ⤒ Import PDF.')))));
+  }
   function showNotebooks() {
     unmountAll();
     setView('notebooks');
+    renderNotesApp();
     const list = notebooks();
     $('#nbEmpty').hidden = list.length > 0;
     fill($('#nbGrid'), list.map(nbCover));
@@ -974,6 +991,7 @@
       return card;
     }), el('button', { class: 'note-card new', onclick: () => newPage(b) }, el('span', { class: 'plus' }, '+'), el('span', {}, 'New page')));
     $('#nbAddPdf').onclick = () => pickPdf(b);
+    $('#nbOpenApp').href = shortcutUrl(notesApp().shortcut); $('#nbOpenApp').textContent = '✍️ ' + notesApp().name;
     $('#nbPdf').onclick = () => {
       const inked = pagesOf(b.id).filter(n => n.strokes.length || n.bg);
       if (!inked.length) { toast('Write on a page first.'); return; }
@@ -3635,7 +3653,9 @@ function send(o) {
 
   // ---------- plan my day by the hour (handwritten, events shown faintly behind) ----------
   let dpEvents = [];
-  function drawDayEvents(ctx, date) {
+  function drawDayEvents(ctx, date, hh) {
+    const DP_HOUR = hh;
+    drawHourGrid(ctx, hh, dpHeight(hh));
     const day0 = parse(date).getTime();
     const evs = dpEvents.filter(e => !e.allDay && !e.busy && iso(new Date(e.start)) === date && !e.movedTo && !isCancelled(e)).sort((a, b) => a.start - b.start);
     // events that overlap share the width; the others use the whole width
@@ -3662,11 +3682,13 @@ function send(o) {
       ctx.save(); ctx.beginPath(); ctx.rect(x + 3, y + 3, w - 6, yh - 6); ctx.clip();
       const st = studentFor(e.title), name = st ? st.name : e.title || '';
       const end = e.end && e.end > e.start ? e.end : e.start + 36e5;
-      ctx.fillStyle = '#2b2a28'; ctx.font = `700 ${yh >= 60 ? 26 : 20}px -apple-system, sans-serif`;
-      ctx.fillText(name, x + 22, y + (yh >= 60 ? 36 : 26));
-      ctx.fillStyle = '#5f5a52'; ctx.font = '20px -apple-system, sans-serif';
+      const big = yh >= 90;
+      ctx.fillStyle = '#2b2a28'; ctx.font = `700 ${big ? 26 : 21}px -apple-system, sans-serif`;
+      ctx.fillText(name, x + 22, y + (big ? 36 : 28));
+      ctx.fillStyle = '#5f5a52'; ctx.font = '19px -apple-system, sans-serif';
       const when = `${timeOf(e.start)} – ${timeOf(end)}` + (st && st.tz && st.tz !== 'America/Sao_Paulo' ? ` · ${timeIn(e.start, st.tz)} ${tzName(st.tz)}` : '') + (isConfirmed(e) ? ' · 👍' : '');
-      if (yh >= 60) ctx.fillText(when, x + 22, y + 64); else ctx.fillText(when, x + 22 + ctx.measureText(name).width + 40, y + 26);
+      if (big) ctx.fillText(when, x + 22, y + 64);
+      else { ctx.font = `700 21px -apple-system, sans-serif`; const nw = ctx.measureText(name).width; ctx.font = '19px -apple-system, sans-serif'; ctx.fillText(when, x + 22 + nw + 24, y + 28); }
       ctx.restore();
     }
     if (date === today()) {
@@ -3684,8 +3706,9 @@ function send(o) {
     if (!card) return;
     mounted = mounted.filter(sf => { if (sf.wrap.closest('#dayPlanCard')) { sf.destroy(); return false; } return true; });
     let dp = Store.items.get('dp-' + date);
-    if (!dp) dp = { id: 'dp-' + date, kind: 'dayplan', date, h: DP_H, strokes: [], created: Date.now() };
-    dp.h = DP_H;
+    if (!dp) dp = { id: 'dp-' + date, kind: 'dayplan', date, hourH: DP_HOUR_NEW, strokes: [], created: Date.now() };
+    const hh = dpHour(dp);
+    dp.h = dpHeight(hh);
     const open = lsGet('pp-dayplan-open', true);
     const page = el('div', { class: 'dayplan' });
     const body = el('div', { hidden: !open }, el('p', { class: 'muted small' }, 'Your events are already in place. Write your other activities in the free spaces; the red line is now.'), page);
@@ -3693,7 +3716,7 @@ function send(o) {
       el('h2', {}, '🕘 Plan my day'),
       el('button', { class: 'mini', 'aria-expanded': String(open), onclick: e => { const o = body.hidden; body.hidden = !o; e.currentTarget.textContent = o ? 'Hide' : 'Show'; e.currentTarget.setAttribute('aria-expanded', String(o)); lsSet('pp-dayplan-open', o); } }, open ? 'Hide' : 'Show')), body);
     const sf = new Surface(page, dp, {
-      paper: 'hours', underlay: ctx => drawDayEvents(ctx, date),
+      paper: 'blank', underlay: ctx => drawDayEvents(ctx, date, hh),
       onStroke: () => { if (!Store.items.has(dp.id)) Store.save(dp); },
       onChange: () => { if (Store.items.has(dp.id)) Store.save(dp); },
     });
@@ -4149,6 +4172,15 @@ Rules:
     return [el('button', { class: 'mini tc-conf', title: 'The student answered: mark as confirmed', onclick: () => { toggleConfirmed(ev, true); redraw(); } }, '👍 They confirmed'),
       sendLink('↻', ' sent', `Message sent ${dayTime(rec.waSent)}. Tap to send it again.`)];
   }
+  // Send the confirmation to each student in turn: each tap opens the next WhatsApp chat.
+  function confirmAllButton(list) {
+    const todo = list.filter(e => !isConfirmed(e) && !(Store.items.get(classKey(e)) || {}).waSent && (e.end || e.start) > Date.now());
+    if (!todo.length) return null;
+    const e = todo[0], s = studentFor(e.title), total = list.filter(x => !isConfirmed(x)).length, n = total - todo.length + 1;
+    return el('a', { class: 'mini wa confirmall', href: waLink(s, confirmText(e, s)), target: '_blank', rel: 'noopener',
+      onclick: () => { const c = recFor(e); c.waSent = Date.now(); Store.save(c); setTimeout(() => renderTodayCard(), 400); } },
+      todo.length === total ? `💬 Confirm all (${total}): start with ${s ? s.name : e.title}` : `💬 Next: ${s ? s.name : e.title} (${n} of ${total})`);
+  }
   function greeting() {
     const h = new Date().getHours(), name = Config.get('myName', 'Luiza');
     return (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + ', ' + name + (h < 12 ? ' ☀️' : h < 18 ? ' 🌤️' : ' 🌙');
@@ -4193,6 +4225,7 @@ Rules:
     if (tomorrow.length && showTomorrow) {
       const unconf = tomorrow.filter(e => !isConfirmed(e)).length;
       kids.push(el('h3', { class: 'tc-tom' }, `Tomorrow · ${tomorrow.length} class${tomorrow.length === 1 ? '' : 'es'}` + (unconf ? ` · ${unconf} to confirm` : ' · all confirmed 👍')),
+        confirmAllButton(tomorrow),
         el('ul', { class: 'tc-list' }, tomorrow.map(e => classRow(e, { plan: false, whatsapp: true }))));
     } else if (tomorrow.length) {
       kids.push(el('button', { class: 'mini tc-showtom', onclick: e => { e.currentTarget.replaceWith(el('h3', { class: 'tc-tom' }, `Tomorrow · ${tomorrow.length} class${tomorrow.length === 1 ? '' : 'es'}`), el('ul', { class: 'tc-list' }, tomorrow.map(ev => classRow(ev, { plan: false, whatsapp: true })))); } }, `▾ Confirm tomorrow's ${tomorrow.length} class${tomorrow.length === 1 ? '' : 'es'}`));
