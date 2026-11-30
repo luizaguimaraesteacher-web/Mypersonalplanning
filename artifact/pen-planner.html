@@ -1667,7 +1667,7 @@ body.focusing #toolbar { display: none; }
   const NOTE_H = 1400, NOTE_GROW = 700, NOTE_MAX = 9000;
   const PEN_COLORS = ['#1f2328', '#2856c8', '#c8372d', '#1d8a5a', '#8a4fd6'];
   const HL_COLORS = ['#ffd43b', '#8ce99a', '#ffa8d0', '#a5d8ff'];
-  const SIZES = [2.4, 3.8, 6.5];
+  const SIZES = [1.5, 2.4, 3.8, 6.5];   // fine, thin, medium, thick
 
   // ---------- small helpers ----------
   const $ = (s, root = document) => root.querySelector(s);
@@ -1704,7 +1704,7 @@ body.focusing #toolbar { display: none; }
   }
 
   // Any error is shown on screen (iPad has no console), so a problem can be reported instead of buttons silently doing nothing.
-  const BUILD = 'b44';
+  const BUILD = 'b45';
   let errShown = 0;
   function showErr(where, err) {
     console.warn(where, err);
@@ -1913,7 +1913,8 @@ body.focusing #toolbar { display: none; }
 
   // ---------- tools ----------
   const Tools = Object.assign({ tool: 'pen', pen: 0, hl: 0, size: 1, finger: false }, lsGet('pp-tools', {}));
-  const saveTools = () => lsSet('pp-tools', { tool: Tools.tool, pen: Tools.pen, hl: Tools.hl, size: Tools.size, finger: Tools.finger });
+  const saveTools = () => lsSet('pp-tools', { tool: Tools.tool, pen: Tools.pen, hl: Tools.hl, size: Tools.size, finger: Tools.finger, sv: 2 });
+  if (lsGet('pp-tools', {}).sv !== 2) { Tools.size = Math.min(SIZES.length - 1, (Tools.size || 0) + 1); saveTools(); }   // a fine tip was added before the old sizes
 
   // ---------- drawing ----------
   const penWidth = (w, p) => w * (0.45 + 0.85 * p);
@@ -2012,20 +2013,23 @@ body.focusing #toolbar { display: none; }
       ctx.arc(p[0], p[1], penWidth(s.w, p[2]) / 2, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      let px = p[0], py = p[1];
+      let px = p[0], py = p[1], f = 1;
+      // natural ink (newer strokes): a little thinner where the Pencil moves fast, fuller where it's slow
+      const speedF = i => { const d = Math.hypot(p[3 * i] - p[3 * i - 3], p[3 * i + 1] - p[3 * i - 2]); return Math.max(0.68, Math.min(1.12, 1.14 - d / 22)); };
       for (let i = 1; i < n - 1; i++) {
         const mx = (p[3 * i] + p[3 * i + 3]) / 2, my = (p[3 * i + 1] + p[3 * i + 4]) / 2;
+        if (s.v) f = f * 0.7 + speedF(i) * 0.3;
         ctx.beginPath();
         ctx.moveTo(px, py);
         ctx.quadraticCurveTo(p[3 * i], p[3 * i + 1], mx, my);
-        ctx.lineWidth = penWidth(s.w, p[3 * i + 2]);
+        ctx.lineWidth = penWidth(s.w, p[3 * i + 2]) * f;
         ctx.stroke();
         px = mx; py = my;
       }
       ctx.beginPath();
       ctx.moveTo(px, py);
       ctx.lineTo(p[3 * n - 3], p[3 * n - 2]);
-      ctx.lineWidth = penWidth(s.w, p[3 * n - 1]);
+      ctx.lineWidth = penWidth(s.w, p[3 * n - 1]) * f;
       ctx.stroke();
     }
     ctx.restore();
@@ -2094,7 +2098,8 @@ body.focusing #toolbar { display: none; }
       this.scale = cssW / LW;
       const cssH = this.h * this.scale;
       this.wrap.style.height = cssH + 'px';
-      const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(16e6 / (cssW * cssH)));
+      // as sharp as the screen allows (iPad: 2×), within Safari's canvas size limit
+      const dpr = Math.min(window.devicePixelRatio || 1, 3, Math.sqrt(16.7e6 / (cssW * cssH)));
       this.k = this.scale * dpr;
       for (const c of [this.base, this.live]) {
         c.width = Math.round(cssW * dpr);
@@ -2104,7 +2109,7 @@ body.focusing #toolbar { display: none; }
       }
       this.render();
     }
-    ctx(c) { const x = c.getContext('2d'); x.setTransform(this.k, 0, 0, this.k, 0, 0); return x; }
+    ctx(c) { const x = c === this.live ? c.getContext('2d', { desynchronized: true }) : c.getContext('2d'); x.setTransform(this.k, 0, 0, this.k, 0, 0); return x; }
     render() {
       if (!this.k) return;
       const x = this.ctx(this.base);
@@ -2161,7 +2166,7 @@ body.focusing #toolbar { display: none; }
       try { this.wrap.setPointerCapture(e.pointerId); } catch { /* ignore */ }
       if (Tools.tool === 'eraser') { this.erased = []; this.eraseAt(e); return; }
       const hl = Tools.tool === 'hl';
-      this.cur = { t: hl ? 'hl' : 'pen', c: hl ? HL_COLORS[Tools.hl] : PEN_COLORS[Tools.pen], w: SIZES[Tools.size], pts: [] };
+      this.cur = { t: hl ? 'hl' : 'pen', c: hl ? HL_COLORS[Tools.hl] : PEN_COLORS[Tools.pen], w: SIZES[Tools.size], pts: [], v: 1 };
       this.addPts(e);
       this.drawLive();
     }
@@ -2250,7 +2255,7 @@ body.focusing #toolbar { display: none; }
     })));
     box.classList.toggle('dim', Tools.tool === 'eraser');
     fill($('#sizes'), ...SIZES.map((s, i) => el('button', {
-      class: 'size' + (i === Tools.size ? ' on' : ''), style: `--s:${5 + i * 4}px`, 'aria-label': ['Thin', 'Medium', 'Thick'][i],
+      class: 'size' + (i === Tools.size ? ' on' : ''), style: `--s:${[3, 6, 9, 13][i]}px`, 'aria-label': ['Fine', 'Thin', 'Medium', 'Thick'][i], title: ['Fine', 'Thin', 'Medium', 'Thick'][i],
       onclick: () => { Tools.size = i; saveTools(); renderToolbar(); },
     })));
     $('#undoBtn').disabled = !History.undo.length;
