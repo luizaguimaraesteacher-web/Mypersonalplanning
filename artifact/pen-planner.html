@@ -1686,7 +1686,7 @@ body.focusing #toolbar { display: none; }
   }
 
   // Any error is shown on screen (iPad has no console), so a problem can be reported instead of buttons silently doing nothing.
-  const BUILD = 'b41';
+  const BUILD = 'b42';
   let errShown = 0;
   function showErr(where, err) {
     console.warn(where, err);
@@ -5775,13 +5775,19 @@ Rules:
           rec && rec.waSent && !conf && rec.status !== 'happened' ? el('span', { class: 'st st-wasent', title: 'Confirmation sent ' + dayTime(rec.waSent) }, '💬 Message sent') : null),
         plan ? el('span', { class: 'tc-plan' }, plan) : null),
       el('div', { class: 'tc-acts' },
-        past ? null : el('button', { class: 'mini tc-conf' + (conf ? ' on' : ''), 'aria-pressed': String(conf), title: conf ? 'Confirmed: tap to undo' : 'Mark as confirmed',
-          onclick: () => { toggleConfirmed(ev); renderTodayCard(); } }, conf ? '👍 Confirmed' : '👍 Confirm'),
-        opts.whatsapp && !conf ? el('a', { class: 'mini wa' + (rec && rec.waSent ? ' sent' : ''), href: waLink(s, confirmText(ev, s)), target: '_blank', rel: 'noopener',
-          title: rec && rec.waSent ? `Message sent ${dayTime(rec.waSent)}. Tap to send again.` : 'Open WhatsApp with a confirmation message',
-          onclick: () => { const c = recFor(ev); c.waSent = Date.now(); Store.save(c); setTimeout(() => { if (document.body.classList.contains('view-day')) renderTodayCard(); else if (document.body.classList.contains('view-student')) route(); }, 400); } },
-          rec && rec.waSent ? '💬 Sent ✓' : '💬 WhatsApp') : null,
+        ...(past ? [] : confirmActions(ev, s, rec, conf)),
         s ? el('a', { class: 'mini', href: '#student/' + s.id, title: 'Student page' }, '👤') : null));
+  }
+  // One confirm flow: 💬 Confirm opens WhatsApp with the message (and notes it was sent);
+  // when the student answers, 👍 They confirmed; tap 👍 Confirmed to undo.
+  function confirmActions(ev, s, rec, conf) {
+    const redraw = () => setTimeout(() => { if (document.body.classList.contains('view-day')) renderTodayCard(); else if (document.body.classList.contains('view-student')) route(); }, 400);
+    const sendLink = (label, cls, title) => el('a', { class: 'mini wa' + cls, href: waLink(s, confirmText(ev, s)), target: '_blank', rel: 'noopener', title,
+      onclick: () => { const c = recFor(ev); c.waSent = Date.now(); Store.save(c); redraw(); } }, label);
+    if (conf) return [el('button', { class: 'mini tc-conf on', 'aria-pressed': 'true', title: 'Confirmed: tap to undo', onclick: () => { toggleConfirmed(ev, false); redraw(); } }, '👍 Confirmed')];
+    if (!(rec && rec.waSent)) return [sendLink('💬 Confirm', '', 'Send the confirmation message on WhatsApp')];
+    return [el('button', { class: 'mini tc-conf', title: 'The student answered: mark as confirmed', onclick: () => { toggleConfirmed(ev, true); redraw(); } }, '👍 They confirmed'),
+      sendLink('↻', ' sent', `Message sent ${dayTime(rec.waSent)}. Tap to send it again.`)];
   }
   function greeting() {
     const h = new Date().getHours(), name = Config.get('myName', 'Luiza');
