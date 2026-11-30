@@ -46,7 +46,7 @@
   }
 
   // Any error is shown on screen (iPad has no console), so a problem can be reported instead of buttons silently doing nothing.
-  const BUILD = 'b43';
+  const BUILD = 'b44';
   let errShown = 0;
   function showErr(where, err) {
     console.warn(where, err);
@@ -2264,7 +2264,7 @@ function send(o) {
 
   async function renderCalendar(force) {
     const card = $('#calCard'), date = state.date, url = Cal.url();
-    const head = el('div', { class: 'card-head' }, el('h2', {}, el('span', { class: 'dot', style: 'background:var(--accent)' }), 'Calendar'));
+    const head = el('div', { class: 'card-head' }, el('h2', {}, el('span', { class: 'dot', style: 'background:var(--accent)' }), 'Calendar'), sizeControl('cal', card));
     if (EMBED) {
       head.append(el('span', { class: 'head-actions' },
         el('button', { class: 'mini', onclick: () => openEventEditor(null, date) }, '+ Event'),
@@ -3651,6 +3651,24 @@ function send(o) {
     });
   }
 
+  // − / + to make a card smaller or bigger (remembered on this device)
+  const SIZE_STEPS = { cal: [0.7, 0.8, 0.9, 1], plan: [0.5, 0.6, 0.7, 0.8, 0.9, 1] };
+  const sizeOf = k => { const steps = SIZE_STEPS[k], v = lsGet('pp-size-' + k, k === 'plan' ? 0.8 : 0.9); return steps.includes(v) ? v : steps[steps.length - 1]; };
+  function applySize(k, node) {
+    const v = sizeOf(k);
+    if (k === 'cal') node.style.setProperty('--zoom', v);
+    else node.style.width = (v * 100) + '%';
+  }
+  function sizeControl(k, card, target) {
+    const steps = SIZE_STEPS[k];
+    const set = d => { const i = Math.max(0, Math.min(steps.length - 1, steps.indexOf(sizeOf(k)) + d)); lsSet('pp-size-' + k, steps[i]); applySize(k, target || card); upd(); };
+    const minus = el('button', { class: 'icon-btn sm', 'aria-label': 'Smaller', title: 'Smaller', onclick: () => set(-1) }, '−');
+    const plus = el('button', { class: 'icon-btn sm', 'aria-label': 'Bigger', title: 'Bigger', onclick: () => set(1) }, '+');
+    const upd = () => { const i = steps.indexOf(sizeOf(k)); minus.disabled = i <= 0; plus.disabled = i >= steps.length - 1; };
+    upd(); applySize(k, target || card);
+    return el('span', { class: 'sizectl' }, minus, plus);
+  }
+
   // ---------- plan my day by the hour (handwritten, events shown faintly behind) ----------
   let dpEvents = [];
   function drawDayEvents(ctx, date, hh) {
@@ -3714,6 +3732,7 @@ function send(o) {
     const body = el('div', { hidden: !open }, el('p', { class: 'muted small' }, 'Your events are already in place. Write your other activities in the free spaces; the red line is now.'), page);
     fill(card, el('div', { class: 'card-head' },
       el('h2', {}, '🕘 Plan my day'),
+      sizeControl('plan', card, page),
       el('button', { class: 'mini', 'aria-expanded': String(open), onclick: e => { const o = body.hidden; body.hidden = !o; e.currentTarget.textContent = o ? 'Hide' : 'Show'; e.currentTarget.setAttribute('aria-expanded', String(o)); lsSet('pp-dayplan-open', o); } }, open ? 'Hide' : 'Show')), body);
     const sf = new Surface(page, dp, {
       paper: 'blank', underlay: ctx => drawDayEvents(ctx, date, hh),

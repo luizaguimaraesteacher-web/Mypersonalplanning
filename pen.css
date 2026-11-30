@@ -1018,3 +1018,10 @@ body.focusing #toolbar { display: none; }
 .nbapp-help summary { cursor: pointer; color: #2f5fd0; margin-top: 4px; }
 .nbapp-help ol { margin: 6px 0; padding-left: 20px; }
 .confirmall { display: inline-block; margin: 2px 0 6px; }
+
+/* ---- − / + size ---- */
+.sizectl { display: inline-flex; gap: 4px; margin-left: auto; margin-right: 8px; }
+.sizectl .icon-btn:disabled { opacity: .35; }
+#calCard { --zoom: 1; }
+#calCard > :not(.card-head) { zoom: var(--zoom); }
+.dayplan { margin: 0 auto; }
