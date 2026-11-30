@@ -46,7 +46,7 @@
   }
 
   // Any error is shown on screen (iPad has no console), so a problem can be reported instead of buttons silently doing nothing.
-  const BUILD = 'b39';
+  const BUILD = 'b40';
   let errShown = 0;
   function showErr(where, err) {
     console.warn(where, err);
@@ -260,6 +260,9 @@
   // ---------- drawing ----------
   const penWidth = (w, p) => w * (0.45 + 0.85 * p);
 
+  const DP_START = 6, DP_END = 24, DP_HOUR = 110, DP_TOP = 14, DP_X = 104;
+  const dpY = hr => DP_TOP + (hr - DP_START) * DP_HOUR;
+  const DP_H = dpY(DP_END) + 16;
   function drawPaper(ctx, kind, h) {
     ctx.fillStyle = '#fffdf8';
     ctx.fillRect(0, 0, LW, h);
@@ -289,6 +292,22 @@
       for (let y = 40; y < h; y += 40) { ctx.moveTo(0, y); ctx.lineTo(LW, y); }
       for (let x = 40; x < LW; x += 40) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
       ctx.stroke();
+    } else if (kind === 'hours') {
+      // a plan by the hour: 6 am to midnight, a line every half hour
+      for (let hr = DP_START; hr <= DP_END; hr++) {
+        const y = dpY(hr);
+        ctx.strokeStyle = '#d9d3c7'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(LW, y); ctx.stroke();
+        if (hr < DP_END) {
+          ctx.strokeStyle = '#eeeae2'; ctx.setLineDash([5, 7]);
+          ctx.beginPath(); ctx.moveTo(DP_X, y + DP_HOUR / 2); ctx.lineTo(LW, y + DP_HOUR / 2); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.fillStyle = '#9a9488'; ctx.font = '600 22px -apple-system, sans-serif';
+        if (hr < DP_END) ctx.fillText(hr === 12 ? '12 pm' : hr > 12 ? (hr - 12) + ' pm' : hr + ' am', 8, y + 28);
+      }
+      ctx.strokeStyle = '#e6dfd2'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(DP_X - 8, 0); ctx.lineTo(DP_X - 8, h); ctx.stroke();
     } else if (kind === 'dots') {
       ctx.fillStyle = '#c9c4b9';
       for (let y = 40; y < h; y += 40) for (let x = 40; x < LW; x += 40) ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
@@ -432,6 +451,7 @@
       const x = this.ctx(this.base);
       x.clearRect(0, 0, LW, this.h);
       drawPaper(x, this.paper(), this.h);
+      if (this.opts.underlay) this.opts.underlay(x);
       drawBg(x, this.model, () => this.render());
       for (const s of this.model.strokes) drawStroke(x, s);
       this.wrap.classList.toggle('inked', this.model.strokes.length > 0);
@@ -595,6 +615,7 @@
       if (it.kind === 'task' && !inked) Store.remove(it.id);
       if (it.kind === 'note' && !inked && !it.subject && !it.bg) Store.remove(it.id);
       if (it.kind === 'gratitude' && !inked) Store.remove(it.id);
+      if (it.kind === 'dayplan' && !inked) Store.remove(it.id);
       if (it.kind === 'tasknote' && (!inked || !Store.items.has(it.taskId))) Store.remove(it.id);
       if (it.kind === 'class' && !it.status && !it.confirmed && !it.waSent && !hasNotes(it) && !it.gMoved && !it.gCancelled && (it.eventId || !it.title)) Store.remove(it.id);
     }
@@ -612,6 +633,7 @@
     $('#datePick').value = date;
     safely('Calendar', () => renderCalendar());
     safely("Today's classes", () => renderTodayCard());
+    safely('Plan my day', () => renderDayPlan());
     safely('Study plan', () => renderStudyCard());
     safely('Tasks', () => renderTasks());
     safely('Notebooks', () => renderDayNotes());
@@ -3593,6 +3615,63 @@ function send(o) {
     });
   }
 
+  // ---------- plan my day by the hour (handwritten, events shown faintly behind) ----------
+  let dpEvents = [];
+  function drawDayEvents(ctx, date) {
+    const day0 = parse(date).getTime();
+    const evs = dpEvents.filter(e => !e.allDay && !e.busy && iso(new Date(e.start)) === date && !e.movedTo && !isCancelled(e)).sort((a, b) => a.start - b.start);
+    const lanes = [];
+    const place = evs.map(e => {
+      const s = (e.start - day0) / 36e5, en = Math.max(s + 0.25, ((e.end || e.start + 36e5) - day0) / 36e5);
+      let lane = lanes.findIndex(end => end <= s); if (lane < 0) { lane = lanes.length; lanes.push(0); } lanes[lane] = en;
+      return { e, s, en, lane };
+    });
+    const nl = Math.max(1, lanes.length), x0 = LW - 300, w = 300 / nl;
+    for (const { e, s, en, lane } of place) {
+      if (en <= DP_START || s >= DP_END) continue;
+      const y = DP_TOP + (Math.max(s, DP_START) - DP_START) * DP_HOUR, yh = (Math.min(en, DP_END) - Math.max(s, DP_START)) * DP_HOUR;
+      const x = x0 + lane * w;
+      ctx.globalAlpha = 0.16; ctx.fillStyle = /^#[0-9a-f]{3,8}$/i.test(e.color || '') ? e.color : '#3f6fd8';
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x + 2, y + 2, w - 4, yh - 4, 8) : ctx.rect(x + 2, y + 2, w - 4, yh - 4); ctx.fill();
+      ctx.globalAlpha = 0.75; ctx.fillStyle = '#3a3833'; ctx.font = '600 18px -apple-system, sans-serif';
+      ctx.save(); ctx.beginPath(); ctx.rect(x + 2, y + 2, w - 4, yh - 4); ctx.clip();
+      const name = (studentFor(e.title) || {}).name || e.title || '';
+      ctx.fillText(name, x + 10, y + 24);
+      if (yh > 50) { ctx.font = '16px -apple-system, sans-serif'; ctx.fillText(timeOf(e.start), x + 10, y + 46); }
+      ctx.restore(); ctx.globalAlpha = 1;
+    }
+    if (date === today()) {
+      const now = new Date(), hr = now.getHours() + now.getMinutes() / 60;
+      if (hr >= DP_START && hr <= DP_END) {
+        const y = DP_TOP + (hr - DP_START) * DP_HOUR;
+        ctx.strokeStyle = '#d23b2f'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(DP_X - 8, y); ctx.lineTo(LW, y); ctx.stroke();
+        ctx.fillStyle = '#d23b2f'; ctx.beginPath(); ctx.arc(DP_X - 8, y, 5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+  function renderDayPlan() {
+    const card = $('#dayPlanCard'), date = state.date;
+    if (!card) return;
+    mounted = mounted.filter(sf => { if (sf.wrap.closest('#dayPlanCard')) { sf.destroy(); return false; } return true; });
+    let dp = Store.items.get('dp-' + date);
+    if (!dp) dp = { id: 'dp-' + date, kind: 'dayplan', date, h: DP_H, strokes: [], created: Date.now() };
+    dp.h = DP_H;
+    const open = lsGet('pp-dayplan-open', true);
+    const page = el('div', { class: 'dayplan' });
+    const body = el('div', { hidden: !open }, el('p', { class: 'muted small' }, 'Write what you\'ll do and when. Your calendar shows faintly on the right; the red line is now.'), page);
+    fill(card, el('div', { class: 'card-head' },
+      el('h2', {}, '🕘 Plan my day'),
+      el('button', { class: 'mini', 'aria-expanded': String(open), onclick: e => { const o = body.hidden; body.hidden = !o; e.currentTarget.textContent = o ? 'Hide' : 'Show'; e.currentTarget.setAttribute('aria-expanded', String(o)); lsSet('pp-dayplan-open', o); } }, open ? 'Hide' : 'Show')), body);
+    const sf = new Surface(page, dp, {
+      paper: 'hours', underlay: ctx => drawDayEvents(ctx, date),
+      onStroke: () => { if (!Store.items.has(dp.id)) Store.save(dp); },
+      onChange: () => { if (Store.items.has(dp.id)) Store.save(dp); },
+    });
+    dpEvents = [];
+    fetchEvents(date, addDays(date, 1)).then(all => { if (state.date !== date) return; dpEvents = visibleEvents(all); sf.render(); }).catch(() => {});
+  }
+
   // ---------- routing ----------
 
   // ---------- money: expenses and income ----------
@@ -4448,7 +4527,7 @@ Reply with only JSON: {"title": short goal name, "specific": exactly what she wi
           (['task', 'note'].includes(it.kind) && Array.isArray(it.strokes) && isDate(it.date)) ||
           (it.kind === 'routine-day' && isDate(it.date) && it.done && typeof it.done === 'object') ||
           (it.kind === 'class' && isDate(it.date)) ||
-          (['gratitude', 'tasknote'].includes(it.kind) && isDate(it.date) && Array.isArray(it.strokes)) ||
+          (['gratitude', 'tasknote', 'dayplan'].includes(it.kind) && isDate(it.date) && Array.isArray(it.strokes)) ||
           (it.kind === 'expense' && isDate(it.date) && typeof it.amount === 'number') ||
           (it.kind === 'notebook' && typeof it.created === 'number') ||
           (it.kind === 'pevent' && typeof it.start === 'number') ||
