@@ -46,7 +46,7 @@
   }
 
   // Any error is shown on screen (iPad has no console), so a problem can be reported instead of buttons silently doing nothing.
-  const BUILD = 'b40';
+  const BUILD = 'b41';
   let errShown = 0;
   function showErr(where, err) {
     console.warn(where, err);
@@ -471,6 +471,24 @@
       w.addEventListener('touchstart', stopStylus, { passive: false });
       w.addEventListener('touchmove', stopStylus, { passive: false });
       w.addEventListener('contextmenu', e => e.preventDefault());
+      // finger shortcuts (the Pencil's own double-tap never reaches web pages):
+      // double-tap with a finger = switch pen / eraser; tap with two fingers = undo
+      let t0 = 0, multi = 0;
+      w.addEventListener('touchstart', e => { const fingers = [...e.touches].filter(t => t.touchType !== 'stylus'); if (fingers.length === 2) { multi = Date.now(); } if (fingers.length === 1 && e.touches.length === 1) t0 = Date.now(); }, { passive: true });
+      w.addEventListener('touchend', e => {
+        const t = e.changedTouches[0];
+        if (!t || t.touchType === 'stylus' || Tools.finger) return;
+        const now = Date.now();
+        if (multi && now - multi < 300 && e.touches.length === 0) { multi = 0; if (History.undo.length) { History.back(); toast('Undone', 1200); } return; }
+        if (now - t0 > 250) return;   // a scroll or a long press, not a tap
+        const last = Surface.lastTap;
+        if (last && now - last.at < 350 && Math.hypot(last.x - t.clientX, last.y - t.clientY) < 40) {
+          Surface.lastTap = null;
+          Tools.tool = Tools.tool === 'eraser' ? (Tools.prev || 'pen') : (Tools.prev = Tools.tool, 'eraser');
+          saveTools(); renderToolbar();
+          toast(Tools.tool === 'eraser' ? 'Eraser' : Tools.tool === 'hl' ? 'Highlighter' : 'Pen', 1200);
+        } else Surface.lastTap = { at: now, x: t.clientX, y: t.clientY };
+      }, { passive: true });
       w.addEventListener('pointerdown', e => this.down(e));
       w.addEventListener('pointermove', e => this.move(e));
       w.addEventListener('pointerup', e => this.up(e));
@@ -3620,25 +3638,36 @@ function send(o) {
   function drawDayEvents(ctx, date) {
     const day0 = parse(date).getTime();
     const evs = dpEvents.filter(e => !e.allDay && !e.busy && iso(new Date(e.start)) === date && !e.movedTo && !isCancelled(e)).sort((a, b) => a.start - b.start);
-    const lanes = [];
-    const place = evs.map(e => {
+    // events that overlap share the width; the others use the whole width
+    const place = [];
+    let cluster = [], lanes = [], clusterEnd = -1;
+    const closeCluster = () => { for (const p of cluster) p.nl = lanes.length; cluster = []; lanes = []; };
+    for (const e of evs) {
       const s = (e.start - day0) / 36e5, en = Math.max(s + 0.25, ((e.end || e.start + 36e5) - day0) / 36e5);
+      if (s >= clusterEnd) { closeCluster(); clusterEnd = -1; }
       let lane = lanes.findIndex(end => end <= s); if (lane < 0) { lane = lanes.length; lanes.push(0); } lanes[lane] = en;
-      return { e, s, en, lane };
-    });
-    const nl = Math.max(1, lanes.length), x0 = LW - 300, w = 300 / nl;
-    for (const { e, s, en, lane } of place) {
+      clusterEnd = Math.max(clusterEnd, en);
+      const p = { e, s, en, lane, nl: 1 }; cluster.push(p); place.push(p);
+    }
+    closeCluster();
+    const x0 = DP_X - 4;
+    for (const { e, s, en, lane, nl } of place) {
       if (en <= DP_START || s >= DP_END) continue;
       const y = DP_TOP + (Math.max(s, DP_START) - DP_START) * DP_HOUR, yh = (Math.min(en, DP_END) - Math.max(s, DP_START)) * DP_HOUR;
-      const x = x0 + lane * w;
-      ctx.globalAlpha = 0.16; ctx.fillStyle = /^#[0-9a-f]{3,8}$/i.test(e.color || '') ? e.color : '#3f6fd8';
-      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x + 2, y + 2, w - 4, yh - 4, 8) : ctx.rect(x + 2, y + 2, w - 4, yh - 4); ctx.fill();
-      ctx.globalAlpha = 0.75; ctx.fillStyle = '#3a3833'; ctx.font = '600 18px -apple-system, sans-serif';
-      ctx.save(); ctx.beginPath(); ctx.rect(x + 2, y + 2, w - 4, yh - 4); ctx.clip();
-      const name = (studentFor(e.title) || {}).name || e.title || '';
-      ctx.fillText(name, x + 10, y + 24);
-      if (yh > 50) { ctx.font = '16px -apple-system, sans-serif'; ctx.fillText(timeOf(e.start), x + 10, y + 46); }
-      ctx.restore(); ctx.globalAlpha = 1;
+      const w = (LW - x0) / nl, x = x0 + lane * w, col = /^#[0-9a-f]{3,8}$/i.test(e.color || '') ? e.color : '#3f6fd8';
+      // the event is the main thing in its slot: a clear block with its name and time
+      ctx.globalAlpha = 0.18; ctx.fillStyle = col;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x + 3, y + 3, w - 6, yh - 6, 10) : ctx.rect(x + 3, y + 3, w - 6, yh - 6); ctx.fill();
+      ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.fillRect(x + 3, y + 5, 6, Math.max(4, yh - 10));
+      ctx.save(); ctx.beginPath(); ctx.rect(x + 3, y + 3, w - 6, yh - 6); ctx.clip();
+      const st = studentFor(e.title), name = st ? st.name : e.title || '';
+      const end = e.end && e.end > e.start ? e.end : e.start + 36e5;
+      ctx.fillStyle = '#2b2a28'; ctx.font = `700 ${yh >= 60 ? 26 : 20}px -apple-system, sans-serif`;
+      ctx.fillText(name, x + 22, y + (yh >= 60 ? 36 : 26));
+      ctx.fillStyle = '#5f5a52'; ctx.font = '20px -apple-system, sans-serif';
+      const when = `${timeOf(e.start)} – ${timeOf(end)}` + (st && st.tz && st.tz !== 'America/Sao_Paulo' ? ` · ${timeIn(e.start, st.tz)} ${tzName(st.tz)}` : '') + (isConfirmed(e) ? ' · 👍' : '');
+      if (yh >= 60) ctx.fillText(when, x + 22, y + 64); else ctx.fillText(when, x + 22 + ctx.measureText(name).width + 40, y + 26);
+      ctx.restore();
     }
     if (date === today()) {
       const now = new Date(), hr = now.getHours() + now.getMinutes() / 60;
@@ -3659,7 +3688,7 @@ function send(o) {
     dp.h = DP_H;
     const open = lsGet('pp-dayplan-open', true);
     const page = el('div', { class: 'dayplan' });
-    const body = el('div', { hidden: !open }, el('p', { class: 'muted small' }, 'Write what you\'ll do and when. Your calendar shows faintly on the right; the red line is now.'), page);
+    const body = el('div', { hidden: !open }, el('p', { class: 'muted small' }, 'Your events are already in place. Write your other activities in the free spaces; the red line is now.'), page);
     fill(card, el('div', { class: 'card-head' },
       el('h2', {}, '🕘 Plan my day'),
       el('button', { class: 'mini', 'aria-expanded': String(open), onclick: e => { const o = body.hidden; body.hidden = !o; e.currentTarget.textContent = o ? 'Hide' : 'Show'; e.currentTarget.setAttribute('aria-expanded', String(o)); lsSet('pp-dayplan-open', o); } }, open ? 'Hide' : 'Show')), body);
