@@ -46,7 +46,7 @@
   }
 
   // Any error is shown on screen (iPad has no console), so a problem can be reported instead of buttons silently doing nothing.
-  const BUILD = 'b45';
+  const BUILD = 'b46';
   let errShown = 0;
   function showErr(where, err) {
     console.warn(where, err);
@@ -1714,7 +1714,7 @@ function send(o) {
       const name = fold(r.gTitle || r.title || '');
       if (events.some(e => !e.virtual && e.start === r.newStart && name && fold(e.title) === name)) continue;
       const cal = (Cals.list || [...Cals.seen.values()]).find(c => c.id === r.calId);
-      const dur = r.end > r.start ? r.end - r.start : 36e5;
+      const dur = r.newEnd > r.newStart ? r.newEnd - r.newStart : r.end > r.start ? r.end - r.start : 36e5;   // a moved class can also get a new length
       events.push({ id: r.eventId, title: r.gTitle || r.title || 'Class', allDay: false, free: false, multiDay: false, location: r.location || '', description: r.gDescription || '',
         start: r.newStart, end: r.newStart + dur, calId: r.calId, color: cal ? cal.color : undefined, virtual: true, movedFrom: r.start });
     }
