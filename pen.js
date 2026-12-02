@@ -46,7 +46,7 @@
   }
 
   // Any error is shown on screen (iPad has no console), so a problem can be reported instead of buttons silently doing nothing.
-  const BUILD = 'b47';
+  const BUILD = 'b48';
   let errShown = 0;
   function showErr(where, err) {
     console.warn(where, err);
