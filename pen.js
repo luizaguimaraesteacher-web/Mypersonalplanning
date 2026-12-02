@@ -46,7 +46,7 @@
   }
 
   // Any error is shown on screen (iPad has no console), so a problem can be reported instead of buttons silently doing nothing.
-  const BUILD = 'b46';
+  const BUILD = 'b47';
   let errShown = 0;
   function showErr(where, err) {
     console.warn(where, err);
@@ -1511,7 +1511,10 @@ function send(o) {
 
   // Inside Claude: read events through the viewer's Google Calendar connector.
   // Events from `from` (inclusive) to `to` (exclusive), both YYYY-MM-DD.
-  async function connectorEvents(from, to, force, calendarId) {
+  // Google accounts connected to Claude, in order. The second is read only where the first sees less (e.g. "busy only").
+  const CAL_SERVERS = ['Google Calendar', 'Google Calendar 07cd4cef'];
+  async function invalidateCals(mcp) { for (const s of CAL_SERVERS) { try { await mcp.invalidate(s); } catch { /* not connected */ } } }
+  async function connectorEvents(from, to, force, calendarId, server = CAL_SERVERS[0]) {
     const mcp = await window.claude.use('mcp').catch(() => null);
     if (!mcp) throw { code: 'no_mcp' };
     const list = [];
@@ -1520,7 +1523,7 @@ function send(o) {
       const input = { startTime: from + 'T00:00:00', endTime: to + 'T00:00:00', orderBy: 'startTime', pageSize: 250 };
       if (calendarId) input.calendarId = calendarId;
       if (pageToken) input.pageToken = pageToken;
-      const res = await mcp.callTool('Google Calendar', 'list_events', input, force ? { cache: false } : undefined);
+      const res = await mcp.callTool(server, 'list_events', input, force ? { cache: false } : undefined);
       const pl = (res && res.payload) || {};
       if (Array.isArray(pl.events)) list.push(...pl.events);
       if (typeof pl.accessRole === 'string') role = pl.accessRole;
@@ -1598,7 +1601,20 @@ function send(o) {
       console.warn(err);
       return [{ id: '', name: 'My calendar', label: 'My calendar', color: CAL_COLORS[0], writable: true }];
     }
-    const cals = out.filter(c => c && typeof c.id === 'string').map(c => ({ id: c.id, name: String(c.summary || c.id), busyOnly: c.accessRole === 'freeBusyReader' }));
+    const cals = out.filter(c => c && typeof c.id === 'string').map(c => ({ id: c.id, name: String(c.summary || c.id), busyOnly: c.accessRole === 'freeBusyReader', server: CAL_SERVERS[0] }));
+    // calendars of the other connected Google accounts: new ones are added, shared ones get a second way in
+    for (const srv of CAL_SERVERS.slice(1)) {
+      try {
+        const res = await mcp.callTool(srv, 'list_calendars', {}, force ? { cache: false } : undefined);
+        const pl = (res && res.payload) || {};
+        for (const c of Array.isArray(pl.calendars) ? pl.calendars : []) {
+          if (!c || typeof c.id !== 'string') continue;
+          const have = cals.find(x => x.id.toLowerCase() === c.id.toLowerCase());
+          if (have) { if (!have.alt) have.alt = srv; }
+          else cals.push({ id: c.id, name: String(c.summary || c.id), server: srv });
+        }
+      } catch { /* that account isn't connected for this viewer */ }
+    }
     // calendars added by their address (shared with this Google account but not in its list).
     // One that is really a listed calendar (addresses ignore capitals) is merged into it, keeping the name you gave it.
     const extras = Config.get('extraCals', []), same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
@@ -1677,7 +1693,17 @@ function send(o) {
       return applyLocalMoves(events, from, to);
     }
     const cals = await calendarList(force);
-    const results = await Promise.allSettled(cals.map(c => c.local ? Promise.resolve(plannerEvents(from, to)) : connectorEvents(from, to, force, c.id || undefined)));
+    // read each calendar through its account; if that account only sees "busy" (or fails) and another account has it, use that one
+    const readCal = async c => {
+      let r, err;
+      try { r = await connectorEvents(from, to, force, c.id || undefined, c.server); } catch (e) { err = e; }
+      if (c.alt && (err || r.accessRole === 'freeBusyReader')) {
+        try { const r2 = await connectorEvents(from, to, force, c.id, c.alt); c.server = c.alt; c.alt = null; return r2; } catch { /* keep the first answer */ }
+      }
+      if (err) throw err;
+      return r;
+    };
+    const results = await Promise.allSettled(cals.map(c => c.local ? Promise.resolve(plannerEvents(from, to)) : readCal(c)));
     const events = [], failed = [];
     let firstErr = null;
     results.forEach((r, i) => {
@@ -1882,7 +1908,8 @@ function send(o) {
   async function calCall(tool, input) {
     const mcp = await window.claude.use('mcp').catch(() => null);
     if (!mcp) throw { code: 'no_mcp' };
-    return mcp.callTool('Google Calendar', tool, input);
+    const cal = input && input.calendarId ? (Cals.list || []).find(c => c.id === input.calendarId) : null;
+    return mcp.callTool((cal && cal.server) || CAL_SERVERS[0], tool, input);
   }
   function eventProblem(err) {
     if (err && (err.code === 'not_in_manifest' || err.code === 'approval_required' || err.code === 'consent_required'))
@@ -1893,7 +1920,7 @@ function send(o) {
     return connectorProblem(err)[0];
   }
   async function afterEventChange(date) {
-    try { const mcp = await window.claude.use('mcp'); if (mcp) await mcp.invalidate('Google Calendar'); } catch { /* nothing cached */ }
+    try { const mcp = await window.claude.use('mcp'); if (mcp) await invalidateCals(mcp); } catch { /* nothing cached */ }
     if (document.body.classList.contains('view-calendar')) showWeek(state.week || today(), true);
     else if (document.body.classList.contains('view-day')) renderCalendar(true);
   }
@@ -2748,7 +2775,7 @@ function send(o) {
       c.gDescription = description;
       Store.save(c);
       msg.textContent = 'Saved in the Google Calendar event. Guests aren\'t emailed.';
-      try { const mcp = await window.claude.use('mcp'); if (mcp) await mcp.invalidate('Google Calendar'); } catch { /* nothing cached */ }
+      try { const mcp = await window.claude.use('mcp'); if (mcp) await invalidateCals(mcp); } catch { /* nothing cached */ }
     } catch (err) {
       console.warn(err);
       msg.textContent = eventProblem(err);
@@ -2827,7 +2854,7 @@ function send(o) {
       if (c.gCancelled && want !== 'cancel') { await calCall('update_event', { ...base, summary: title, availability: 'AVAILABILITY_BUSY' }); c.gCancelled = false; Store.save(c); }
       if (want === 'cancel' && !c.gCancelled) { await calCall('update_event', { ...base, summary: 'Cancelled: ' + title, availability: 'AVAILABILITY_FREE' }); c.gCancelled = true; Store.save(c); }
       if (want === 'move' && c.gMovedTo !== c.newStart) { await calCall('update_event', { ...base, ...times(c.newStart) }); c.gMoved = true; c.gMovedTo = c.newStart; Store.save(c); }
-      try { const mcp = await window.claude.use('mcp'); if (mcp) await mcp.invalidate('Google Calendar'); } catch { /* nothing cached */ }
+      try { const mcp = await window.claude.use('mcp'); if (mcp) await invalidateCals(mcp); } catch { /* nothing cached */ }
       if (recClass === c) { drawGcalLine(c); renderEventInfo(c); }
     } catch (err) {
       console.warn(err);
