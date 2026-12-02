@@ -1025,3 +1025,16 @@ body.focusing #toolbar { display: none; }
 #calCard { --zoom: 1; }
 #calCard > :not(.card-head) { zoom: var(--zoom); }
 .dayplan { margin: 0 auto; }
+
+/* bills checklist (Routines tracker) */
+.track-card.bills { --rc: #2f8a5b; }
+.bill-list li .rcheck { align-items: center; }
+.bill-list .label { flex: 1; min-width: 0; }
+.bill-list .bdue { color: var(--muted); }
+.bill-list li.late .bdue { color: #c0392b; font-weight: 600; }
+.bill-list li.soon .bdue { color: #b86e00; font-weight: 600; }
+.bill-list .bamt { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.bill-list .rcheck.on .bamt { color: var(--muted); }
+.billbar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 4px 0 10px; }
+.billbar i { display: block; height: 100%; background: #2f8a5b; border-radius: 99px; }
+.gm-chip.bills { border-color: #e7b36a; }

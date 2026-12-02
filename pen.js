@@ -46,7 +46,7 @@
   }
 
   // Any error is shown on screen (iPad has no console), so a problem can be reported instead of buttons silently doing nothing.
-  const BUILD = 'b48';
+  const BUILD = 'b49';
   let errShown = 0;
   function showErr(where, err) {
     console.warn(where, err);
@@ -1159,6 +1159,55 @@
     route();
   });
 
+  // ---------- bills: a monthly checklist, counted in the tracker ----------
+  // Config 'bills': [{id, label, who, amount, currency, day?, months?: {'YYYY-MM': amount}}] (months = only those months, with that amount)
+  // Config 'billsPaid': {'YYYY-MM': {billId: paidAt}}
+  let billM = null;
+  const billsFor = m => (Config.get('bills', []) || []).filter(b => b && b.id && (!b.months || b.months[m] != null))
+    .map(b => ({ ...b, amount: b.months ? b.months[m] : b.amount })).sort((a, b) => (a.day || 0) - (b.day || 0) || String(a.label).localeCompare(String(b.label)));
+  const billPaid = (m, id) => !!(((Config.get('billsPaid', {}) || {})[m] || {})[id]);
+  function toggleBill(m, id) {
+    const all = { ...(Config.get('billsPaid', {}) || {}) }, mm = { ...(all[m] || {}) };
+    if (mm[id]) delete mm[id]; else mm[id] = Date.now();
+    all[m] = mm; Config.set('billsPaid', all);
+  }
+  // bills not paid yet that are due within `days` days (or already late), for the Daily page
+  function billsDueSoon(days = 3) {
+    const t = today(), m = t.slice(0, 7), lim = addDays(t, days);
+    return billsFor(m).filter(b => b.day && !billPaid(m, b.id) && (m + '-' + pad(b.day)) <= lim);
+  }
+  function billsCard() {
+    const m = billM || today().slice(0, 7), t = today();
+    const list = billsFor(m), paid = list.filter(b => billPaid(m, b.id)), left = list.filter(b => !billPaid(m, b.id));
+    const pct = list.length ? Math.round(100 * paid.length / list.length) : 0;
+    const nav = n => () => { billM = shiftMonth(m, n); showRoutines(); };
+    return el('section', { class: 'card track-card bills', id: 'billsCard' },
+      el('div', { class: 'card-head' },
+        el('h2', {}, el('span', { class: 'ico' }, '💳'), 'Bills · ', monthName(m)),
+        el('span', { class: 'head-actions' },
+          el('button', { class: 'mini', 'aria-label': 'Previous month', onclick: nav(-1) }, '‹'),
+          m !== t.slice(0, 7) ? el('button', { class: 'mini', onclick: () => { billM = null; showRoutines(); } }, 'This month') : null,
+          el('button', { class: 'mini', 'aria-label': 'Next month', onclick: nav(1) }, '›'))),
+      el('div', { class: 'stats' },
+        el('span', {}, el('b', {}, `${paid.length}/${list.length}`), 'bills paid'),
+        el('span', {}, el('b', {}, pct + '%'), 'of the month'),
+        el('span', {}, el('b', {}, totalText(left)), 'still to pay'),
+        el('span', {}, el('b', {}, totalText(paid)), 'paid')),
+      list.length ? el('div', { class: 'billbar' }, el('i', { style: `width:${pct}%` })) : null,
+      list.length
+        ? el('ul', { class: 'routine bill-list' }, list.map(b => {
+          const on = billPaid(m, b.id), due = b.day ? m + '-' + pad(b.day) : '', late = !on && due && due < t, soon = !on && due && !late && due <= addDays(t, 3);
+          return el('li', { class: late ? 'late' : soon ? 'soon' : '' }, el('button', {
+            class: 'rcheck' + (on ? ' on' : ''), 'aria-pressed': String(on),
+            onclick: () => { toggleBill(m, b.id); showRoutines(); if (!on && billsFor(m).every(x => billPaid(m, x.id))) celebrate('All bills paid for ' + monthName(m) + '! 🎉'); },
+          }, el('span', { class: 'box' }),
+            el('span', { class: 'label' }, b.label, b.who ? el('small', { class: 'muted' }, ' · ' + b.who) : null,
+              el('small', { class: 'bdue' }, due ? (late ? ' · late, was due ' : ' · due ') + fmt(due, { month: 'short', day: 'numeric' }) : ' · this month')),
+            el('span', { class: 'bamt' }, money(b.amount, b.currency || 'BRL'))));
+        }))
+        : el('p', { class: 'muted small' }, 'No bills for this month.'));
+  }
+
   function showRoutines() {
     unmountAll();
     setView('routines');
@@ -1211,6 +1260,7 @@
           el('span', {}, el('b', {}, pct + '%'), 'of steps done')),
         items.length ? el('div', { class: 'track' }, grid) : el('p', { class: 'muted small' }, 'No steps yet.'));
     }));
+    safely('Bills', () => box.prepend(billsCard()));
   }
 
 
@@ -4254,6 +4304,7 @@ Rules:
         el('div', { class: 'gm-chips' },
           el('a', { class: 'gm-chip', href: '#routines' }, `☀︎ ${m ? '🔥 ' + m + '-day' : 'no'} morning streak`),
           el('a', { class: 'gm-chip', href: '#routines' }, `☾ ${n ? '🔥 ' + n + '-day' : 'no'} night streak`),
+          (() => { const due = billsDueSoon(3); return due.length ? el('a', { class: 'gm-chip bills', href: '#routines', title: due.map(b => b.label).join(', ') }, `💳 ${due.length} bill${due.length > 1 ? 's' : ''} to pay soon`) : null; })(),
           el('button', { class: 'gm-chip', onclick: () => Focus ? showFocus() : openFocusPicker() }, focusMinsToday() ? `⏱ ${focusMinsToday()} min focused today` : '⏱ Start a focus time'),
           f ? el('a', { class: 'gm-chip focus', href: '#goals', title: f.goal.title }, `🎯 Today's step: ${short(f.step.text, 60)}`) : el('a', { class: 'gm-chip', href: '#goals' }, '🎯 Set a goal'))));
     }
