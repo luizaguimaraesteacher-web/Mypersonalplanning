@@ -1074,3 +1074,25 @@ body.focusing #toolbar { display: none; }
 .jrrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 12px; }
 .jrh { margin: 8px 0 6px; font-size: 15px; }
 #jrRecBtn.on { background: #c2453d; color: #fff; border-color: #c2453d; }
+
+/* Today: class panel, routine timers, focus */
+.tdsec .routine li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.tdmore { margin-left: auto; font: inherit; font-size: 13px; border: 1px solid var(--line, #ddd); background: transparent; border-radius: 999px; padding: 4px 12px; color: inherit; cursor: pointer; white-space: nowrap; }
+.tdmore.on { background: var(--rc, #2e9b6a); color: #fff; border-color: transparent; }
+.tdpanel { flex-basis: 100%; margin: 6px 0 10px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--rc, #2e9b6a) 7%, transparent); }
+.tdpanel h4 { margin: 4px 0 6px; font-size: 14px; }
+.tdpanel h4 + .tdprev, .tdpanel textarea { margin-bottom: 10px; }
+.tdplan { width: 100%; box-sizing: border-box; min-height: 90px; }
+.tdprev .lc { margin-bottom: 8px; }
+.tdprev h5 { margin: 6px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
+.tdprev p { margin: 0 0 4px; white-space: pre-wrap; }
+.tdprev .gsum { font-size: 14px; max-height: 320px; overflow: auto; }
+.tdpanel-foot { display: flex; justify-content: flex-end; }
+.tdtimer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -4px 0 8px; }
+.tdsel { font: inherit; font-size: 13px; padding: 3px 6px; border-radius: 8px; border: 1px solid var(--line, #ddd); background: transparent; color: inherit; }
+.tdfocus { margin-bottom: 16px; }
+.tdfocus .tdprog-row { align-items: center; flex-wrap: wrap; }
+.tdfocus .tdprog-row > strong { margin-right: auto; }
+.tdsec .routine li > .rcheck { flex: 1 1 0; min-width: 0; }
+.tdsec .routine li > .tdmore { align-self: center; }
+.tdplan { font: inherit; font-size: 15px; line-height: 1.45; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line, #ddd); background: var(--card, #fff); color: inherit; }

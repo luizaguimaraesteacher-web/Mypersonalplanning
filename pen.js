@@ -46,7 +46,7 @@
   }
 
   // Any error is shown on screen (iPad has no console), so a problem can be reported instead of buttons silently doing nothing.
-  const BUILD = 'b50';
+  const BUILD = 'b51';
   let errShown = 0;
   function showErr(where, err) {
     console.warn(where, err);
@@ -2725,6 +2725,8 @@ function send(o) {
     bind('#classCovered', 'covered');
     bind('#classHomework', 'homework');
     bind('#classNotes', 'notes');
+    bind('#classPlan', 'plan');
+    $('#classPlanCard').hidden = !cls;
     $('#classDate').value = c.date;
     $('#classTime').value = c.start ? hm(c.start) : '';
     const moveTime = () => {
@@ -4599,6 +4601,7 @@ Reply with only JSON: {"title": short goal name, "specific": exactly what she wi
     const pill = $('#focusPill');
     pill.hidden = !$('#focusView').hidden ? true : false;
     pill.textContent = '⏱ ' + mmssFocus(left);
+    document.querySelectorAll('.tdlive').forEach(b => { b.textContent = mmssFocus(left) + ' left'; });
     if (left <= 0 && Focus.pausedLeft == null) { finishFocus(true); return; }
     focusTick = setTimeout(tickFocus, 500);
   }
@@ -4606,6 +4609,7 @@ Reply with only JSON: {"title": short goal name, "specific": exactly what she wi
     $('#focusView').hidden = true;
     document.body.classList.remove('focusing');
     if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+    if (Focus && document.body.classList.contains('view-today')) safely('Today', () => renderTodayList());
     tickFocus();
   }
   function finishFocus(timeUp) {
@@ -4620,6 +4624,7 @@ Reply with only JSON: {"title": short goal name, "specific": exactly what she wi
     if (timeUp) { beep(); celebrate(`Focus time done: ${spent} min of ${focusName(f.kind).replace(/^\S+\s/, '')}. Take a short break 🌿`); }
     else if (spent >= 1) toast(`Saved ${spent} min of focus.`);
     if (document.body.classList.contains('view-day')) safely("Today's classes", () => renderTodayCard());
+    if (document.body.classList.contains('view-today')) safely('Today', () => renderTodayList());
   }
   // a soft two-note chime (plays only after a tap on the page, as browsers require)
   let audioCtx = null;
@@ -4689,23 +4694,25 @@ Reply with only JSON: {"title": short goal name, "specific": exactly what she wi
     const chk = dayChecks(date), on = k => !!(chk.done || {})[k];
     const evs = tdEvents.date === date ? tdEvents.list : null;
     const rt = which => stepsOn(which, date).map(s => ({ label: s.label, done: isDone(date, s.id), toggle: () => toggleStep(date, s.id) }));
-    const evItems = list => (list || []).map(e => ({ label: e.title || 'Event', time: timeOf(e.start) + (e.end > e.start ? '–' + timeOf(e.end) : ''), done: on('ev:' + e.id), toggle: () => toggleCheck(date, 'ev:' + e.id) }));
+    const evItems = (list, cls) => (list || []).map(e => ({ label: e.title || 'Event', ev: cls ? e : null, time: timeOf(e.start) + (e.end > e.start ? '–' + timeOf(e.end) : ''), done: on('ev:' + e.id), toggle: () => toggleCheck(date, 'ev:' + e.id) }));
     const work = evs ? evs.filter(e => String(e.calId).toLowerCase() === WORK_CAL().toLowerCase()) : null;
     const classes = evs ? evs.filter(e => isClassCal(e.calId) && String(e.calId).toLowerCase() !== WORK_CAL().toLowerCase() && (e.calId !== 'planner' || /class|aula|reposi/i.test(e.title || ''))) : null;
     const sections = [
       { key: 'morning', icon: '☀︎', title: 'Morning routine', items: rt('morning'), empty: 'No morning steps. Add them in Routines.' },
       { key: 'work', icon: '💼', title: 'SuperAuthor meetings', items: work ? evItems(work) : null, empty: 'No meetings today.' },
-      { key: 'classes', icon: '🧑‍🏫', title: 'Hello Pro classes', items: classes ? evItems(classes) : null, empty: 'No classes today.' },
+      { key: 'classes', icon: '🧑‍🏫', title: 'Hello Pro classes', items: classes ? evItems(classes, true) : null, empty: 'No classes today.' },
       { key: 'night', icon: '☾', title: 'Night routine', items: rt('night'), empty: 'No night steps. Add them in Routines.' },
     ];
     const allItems = sections.flatMap(s => s.items || []), done = allItems.filter(i => i.done).length, pct = allItems.length ? Math.round(100 * done / allItems.length) : 0;
     fill($('#tdProgress'), el('section', { class: 'card tdprog' },
       el('div', { class: 'tdprog-row' }, el('strong', {}, `${done} of ${allItems.length} done`), el('span', { class: 'muted' }, pct + '%')),
-      el('div', { class: 'billbar' }, el('i', { style: `width:${pct}%` }))));
+      el('div', { class: 'billbar' }, el('i', { style: `width:${pct}%` }))),
+      focusCard(date));
     fill(box, ...sections.map(sec => {
       const items = sec.items, d = items ? items.filter(i => i.done).length : 0;
       return el('section', { class: 'card tdsec ' + sec.key },
         el('div', { class: 'card-head' }, el('h2', {}, el('span', { class: 'ico' }, sec.icon), sec.title), el('span', { class: 'muted' }, items && items.length ? `${d}/${items.length}` : '')),
+        sec.key === 'morning' || sec.key === 'night' ? routineTimer(sec.key, date) : null,
         items == null ? el('p', { class: 'muted small' }, tdEvents.failed ? 'Couldn\'t read your calendar. Check the calendar connection in the ••• menu.' : 'Loading your calendar…')
           : items.length ? el('ul', { class: 'routine' }, items.map(i => el('li', {}, el('button', {
             class: 'rcheck' + (i.done ? ' on' : ''), 'aria-pressed': String(i.done),
@@ -4714,9 +4721,90 @@ Reply with only JSON: {"title": short goal name, "specific": exactly what she wi
               const now = dayChecks(date);
               if (!i.done && allItems.length && allItems.filter(x => x !== i && x.done).length + 1 === allItems.length && !now.celebrated) { now.celebrated = true; Store.save(now); celebrate('Everything done today! 🌙'); }
             },
-          }, el('span', { class: 'box' }), el('span', { class: 'label' }, i.time ? el('b', { class: 'tdtime' }, i.time + ' ') : null, i.label)))))
+          }, el('span', { class: 'box' }), el('span', { class: 'label' }, i.time ? el('b', { class: 'tdtime' }, i.time + ' ') : null, i.label)),
+            i.ev ? el('button', { class: 'tdmore' + (tdOpen.has(i.ev.id) ? ' on' : ''), 'aria-expanded': String(tdOpen.has(i.ev.id)), title: 'Plan and last class',
+              onclick: () => { tdOpen.has(i.ev.id) ? tdOpen.delete(i.ev.id) : tdOpen.add(i.ev.id); renderTodayList(); } }, tdOpen.has(i.ev.id) ? 'Close' : 'Plan ›') : null,
+            i.ev && tdOpen.has(i.ev.id) ? classPanel(i.ev) : null)))
           : el('p', { class: 'muted small' }, sec.empty));
     }));
+  }
+
+  // ---- Today: a class opened in place (last class from the planner and Granola, plan for this class) ----
+  const tdOpen = new Set();
+  const tdGranola = new Map(), tdSummary = new Map();
+  function classPanel(ev) {
+    const c = recFor(ev);
+    const plan = el('textarea', { rows: 4, class: 'tdplan', placeholder: 'What I want to do in this class: topic, activities, pages, homework to check…', 'aria-label': 'Plan for this class' });
+    plan.value = c.plan || '';
+    plan.oninput = () => { c.plan = plan.value; Store.save(c); };
+    const prevBox = el('div', { class: 'tdprev' }, el('p', { class: 'muted small' }, 'Looking for the last class…'));
+    loadPrevClass(c, prevBox);
+    return el('div', { class: 'tdpanel' },
+      el('h4', {}, '📋 Plan for this class'), plan,
+      el('h4', {}, '⏮ Last class'), prevBox,
+      el('div', { class: 'tdpanel-foot' }, el('a', { class: 'mini', href: '#class/' + c.id }, 'Open class page ›')));
+  }
+  async function loadPrevClass(c, box) {
+    const title = c.gTitle || c.title, student = studentOf(title);
+    const prev = classes().filter(x => x.id !== c.id && x.start < c.start && sameStudent(x.gTitle || x.title, title)).sort((a, b) => b.start - a.start)[0];
+    const field = (label, text) => text && text.trim() ? el('div', { class: 'lc-field' }, el('h5', {}, label), el('p', {}, text.trim())) : null;
+    const mine = prev && (prev.covered || prev.homework || prev.notes || prev.plan || '').trim() ? el('div', { class: 'lc' },
+      el('div', { class: 'lc-head' }, el('strong', {}, fmt(prev.date, { weekday: 'short', month: 'short', day: 'numeric' })), el('span', { class: 'muted small' }, 'My notes'),
+        el('a', { class: 'mini', href: '#class/' + prev.id }, 'Open')),
+      field('Homework to check', prev.homework), field('What we covered', prev.covered), field('Plan', prev.plan), field('Notes', prev.notes)) : null;
+    const show = (...more) => { if (box.isConnected || !box.parentNode) fill(box, mine, ...more, !mine && !more.some(Boolean) ? el('p', { class: 'muted small' }, 'No notes from an earlier class with this student yet.') : null); };
+    if (!EMBED || !student) { show(); return; }
+    try {
+      const key = student + '|' + c.date;
+      let p = tdGranola.get(key);
+      if (!p) { p = granolaCall('search_meetings', { keywords: [student], from_date: addDays(c.date, -120), to_date: c.date, limit: 10, max_participants: 3 }); tdGranola.set(key, p); }
+      const list = parseGranolaMeetings(await p).filter(m => !m.upcoming && m.at && m.at < c.start - 20 * 60e3 && sameStudent(m.title, title)).sort((a, b) => b.at - a.at);
+      const m = list[0];
+      if (!m) { show(); return; }
+      const sumBox = el('div', { class: 'gsum' }, el('p', { class: 'muted small' }, 'Loading the Granola summary…'));
+      show(el('div', { class: 'lc tdgran' },
+        el('div', { class: 'lc-head' }, el('strong', {}, fmt(iso(new Date(m.at)), { weekday: 'short', month: 'short', day: 'numeric' })), el('span', { class: 'muted small' }, '🎙 Granola · ' + m.title),
+          m.url ? el('a', { class: 'mini', href: m.url, target: '_blank', rel: 'noopener' }, 'Open ↗') : null),
+        sumBox),
+        list.length > 1 ? el('details', { class: 'lc-more' }, el('summary', {}, `Earlier Granola notes (${list.length - 1})`),
+          el('ul', { class: 'glist' }, list.slice(1, 5).map(x => { const li = granolaItem(x); const w = li.querySelector('.when'); if (w) w.textContent = fmt(iso(new Date(x.at)), { month: 'short', day: 'numeric' }); return li; }))) : null);
+      let sp = tdSummary.get(m.id);
+      if (!sp) { sp = granolaSummary(m.id); tdSummary.set(m.id, sp); }
+      const md = await sp;
+      fill(sumBox, md ? renderMarkdown(md) : el('p', { class: 'muted small' }, 'Granola hasn\'t written a summary for this one yet.'));
+    } catch (err) { console.warn(err); show(el('p', { class: 'muted small' }, 'Couldn\'t read Granola right now.')); }
+  }
+
+  // ---- Today: timed routines and daily focus time ----
+  const RT_TIMES = [10, 15, 20, 30, 45, 60, 90];
+  const rtTime = which => Config.get('rtTime-' + which, 30);
+  function routineTimer(which, date) {
+    const live = Focus && Focus.kind === which;
+    const sel = el('select', { class: 'tdsel', 'aria-label': 'Time for this routine', onchange: e => { Config.set('rtTime-' + which, parseInt(e.target.value, 10)); } },
+      RT_TIMES.map(m => el('option', { value: m, selected: m === rtTime(which) ? true : null }, m + ' min')));
+    const spent = Store.list('focus').filter(x => x.date === date && x.what === which).reduce((a, x) => a + (x.mins || 0), 0);
+    return el('div', { class: 'tdtimer' },
+      el('span', { class: 'small' }, '⏱ Time block'), sel,
+      date === today() ? (live
+        ? el('button', { class: 'mini primary tdlive', 'data-kind': which, onclick: showFocus }, mmssFocus(focusLeft()) + ' left')
+        : el('button', { class: 'mini primary', onclick: () => startFocus(which, rtTime(which)) }, '▶ Start')) : null,
+      spent ? el('span', { class: 'muted small' }, `${spent} min done`) : null);
+  }
+  function focusCard(date) {
+    const goal = Config.get('focusGoal', 30);
+    const mins = Store.list('focus').filter(x => x.date === date && x.what !== 'morning' && x.what !== 'night').reduce((a, x) => a + (x.mins || 0), 0);
+    const pct = Math.min(100, Math.round(100 * mins / goal));
+    const live = Focus && Focus.kind !== 'morning' && Focus.kind !== 'night';
+    return el('section', { class: 'card tdfocus' },
+      el('div', { class: 'tdprog-row' },
+        el('strong', {}, '🎯 Focus time'),
+        el('span', { class: 'muted small' }, `${mins} of `,
+          el('select', { class: 'tdsel', 'aria-label': 'Daily focus goal', onchange: e => { Config.set('focusGoal', parseInt(e.target.value, 10)); renderTodayList(); } },
+            [15, 30, 45, 60, 90, 120].map(m => el('option', { value: m, selected: m === goal ? true : null }, m + ' min'))), ' today'),
+        date === today() ? (live ? el('button', { class: 'mini primary tdlive', 'data-kind': Focus.kind, onclick: showFocus }, mmssFocus(focusLeft()) + ' left')
+          : el('button', { class: 'mini primary', onclick: openFocusPicker }, '▶ Start focus')) : null),
+      el('div', { class: 'billbar' }, el('i', { style: `width:${pct}%` })),
+      mins >= goal ? el('p', { class: 'small' }, 'Focus goal reached today 🌿') : null);
   }
 
   // =====================================================================
