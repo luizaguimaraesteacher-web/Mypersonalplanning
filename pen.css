@@ -1038,3 +1038,39 @@ body.focusing #toolbar { display: none; }
 .billbar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 4px 0 10px; }
 .billbar i { display: block; height: 100%; background: #2f8a5b; border-radius: 99px; }
 .gm-chip.bills { border-color: #e7b36a; }
+
+/* ===== rebuild: Today · Daily · Journal · Money · Goals ===== */
+.daygrid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.daygrid > .card { margin-bottom: 0; min-width: 0; }
+@media (max-width: 900px) { .daygrid { grid-template-columns: minmax(0, 1fr); } }
+.tdlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 760px) { .tdlist { grid-template-columns: minmax(0, 1fr); } }
+.tdlist .card { margin-bottom: 0; }
+.tdsec.morning { --rc: #d08a12; } .tdsec.night { --rc: #5a5fc4; } .tdsec.work { --rc: #2f5fd0; } .tdsec.classes { --rc: #2e9b6a; }
+.tdsec .card-head h2 { display: flex; align-items: center; gap: 8px; }
+.tdtime { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; }
+.tdprog { margin-bottom: 16px; }
+.tdprog-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.xboard { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 980px) { .xboard { grid-template-columns: minmax(0, 1fr); } }
+.xboard .card { margin-bottom: 0; }
+.xcol .xtotal { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.xcol.in .xtotal { color: #2e7d55; } .xcol.out .xtotal { color: #b23b33; } .xcol.biz .xtotal { color: #2f5fd0; }
+.xcol.biz { border-top: 4px solid #2f5fd0; } .xcol.in { border-top: 4px solid #2e9b6a; } .xcol.out { border-top: 4px solid #c2453d; }
+.xadd { margin-top: 8px; }
+.stat.biz strong { color: #2f5fd0; }
+.mini.biz { border-color: #2f5fd0; color: #2f5fd0; }
+.bizcheck { display: flex; align-items: center; gap: 10px; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.bizcheck input { width: 20px; height: 20px; }
+.smart { display: flex; gap: 6px; margin: 6px 0; }
+.smart-l { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-weight: 700; font-size: 13px; border: 2px solid #cfc9bd; color: var(--muted); }
+.smart-l.on { background: #2e9b6a; border-color: #2e9b6a; color: #fff; }
+.smart-d { margin-top: 6px; }
+.smart-d dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 6px 0 0; }
+.smart-d dt { font-weight: 700; }
+.smart-d dd { margin: 0; }
+#journalCard textarea { width: 100%; font: inherit; font-size: 16px; line-height: 1.5; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); resize: vertical; }
+#jrText { min-height: 220px; }
+.jrrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 12px; }
+.jrh { margin: 8px 0 6px; font-size: 15px; }
+#jrRecBtn.on { background: #c2453d; color: #fff; border-color: #c2453d; }

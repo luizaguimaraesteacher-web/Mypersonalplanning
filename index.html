@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Pen Planner</title>
+  <title>Planner</title>
   <meta name="theme-color" content="#f6f4ef" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -17,15 +17,13 @@
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="#day">✎ Pen Planner</a>
+    <a class="brand" href="#today">✎ Planner</a>
     <nav class="tabs">
+      <a href="#today" data-nav="today">Today</a>
       <a href="#day" data-nav="day">Daily</a>
-      <a href="#calendar" data-nav="calendar">Calendar</a>
-      <a href="#notes" data-nav="notes">Studies</a>
-      <a href="#routines" data-nav="routines">Routines</a>
-      <a href="#students" data-nav="students">Students</a>
-      <a href="#goals" data-nav="goals">Goals</a>
+      <a href="#journal" data-nav="journal">Journal</a>
       <a href="#money" data-nav="money">Money</a>
+      <a href="#goals" data-nav="goals">Goals</a>
     </nav>
     <button class="focusbtn" id="focusBtn" title="Focus time">⏱<span class="hub-long"> Focus</span></button>
     <button class="focuspill" id="focusPill" hidden></button>
@@ -33,6 +31,10 @@
     <details class="menu">
       <summary aria-label="More">•••</summary>
       <div class="menu-pop">
+        <a href="#calendar">📅 Calendar (week)</a>
+        <a href="#routines">☀︎ Routines &amp; bills tracker</a>
+        <a href="#students">🧑‍🏫 Students</a>
+        <a href="#notes">📚 Studies</a>
         <button id="calSetupBtn">Google Calendar connection</button>
         <button id="exportBtn">Download a backup</button>
         <label>Restore a backup<input type="file" id="importInput" accept="application/json,.json" hidden /></label>
@@ -78,8 +80,9 @@
         </div>
       </div>
 
-      <section class="card todaycard" id="todayCard"></section>
+      <section class="card todaycard" id="todayCard" hidden></section>
 
+      <div class="daygrid">
       <section class="card" id="dayPlanCard"></section>
 
       <section class="card taskcard">
@@ -92,22 +95,49 @@
         <ol id="taskList" class="tasks"></ol>
         <p class="muted small">Write on the empty line to add a task, and anything about it in the notes space next to it (✎ shows it on a narrow screen). Tap the circle when it's done.</p>
       </section>
+      </div>
 
-      <section class="card" id="calCard"></section>
+      <section class="card" id="calCard" hidden></section>
 
 
       <section class="card" id="studyCard" hidden></section>
 
       <div id="dayNotes" hidden></div>
 
-      <details class="daymore" id="dayMore">
-        <summary>More for today: money · picture · gratitude</summary>
-        <section class="card" id="moneyCard"></section>
-        <div class="duo">
-          <section class="card" id="photoCard"></section>
-          <section class="card" id="gratCard"></section>
+      <div hidden><section class="card" id="moneyCard"></section></div>
+    </section>
+
+    <!-- TODAY: the day's checklist -->
+    <section id="view-today" class="view">
+      <div class="dayhead">
+        <button class="round" id="tdPrev" aria-label="Previous day">‹</button>
+        <div class="daytitle">
+          <h1 id="tdName"></h1>
+          <p><span id="tdDate"></span> <span id="tdRel" class="chip"></span></p>
         </div>
-      </details>
+        <button class="round" id="tdNext" aria-label="Next day">›</button>
+        <div class="dayjump"><button class="mini" id="tdToday">Today</button></div>
+      </div>
+      <div id="tdProgress"></div>
+      <div id="tdList" class="tdlist"></div>
+    </section>
+
+    <!-- JOURNAL -->
+    <section id="view-journal" class="view">
+      <div class="dayhead">
+        <button class="round" id="jrPrev" aria-label="Previous day">‹</button>
+        <div class="daytitle">
+          <h1 id="jrName"></h1>
+          <p><span id="jrDate"></span> <span id="jrRel" class="chip"></span></p>
+        </div>
+        <button class="round" id="jrNext" aria-label="Next day">›</button>
+        <div class="dayjump"><button class="mini" id="jrToday">Today</button></div>
+      </div>
+      <section class="card" id="journalCard"></section>
+      <div class="duo">
+        <section class="card" id="photoCard"></section>
+        <section class="card" id="gratCard"></section>
+      </div>
     </section>
 
     <!-- STUDENTS -->
@@ -163,18 +193,14 @@
         <div class="moneyactions">
           <button class="mini primary" id="addExpenseBtn">− Expense</button>
           <button class="mini primary in" id="addIncomeBtn">+ Income</button>
+          <button class="mini biz" id="addBizBtn">+ Hello Pro</button>
+          <button class="mini" id="syncHpBtn" title="Hello Pro Finances">↻ Sync Hello Pro</button>
           <button class="mini" id="csvBtn" title="Download this month as a spreadsheet">⤓ CSV</button>
         </div>
       </div>
       <div id="moneySummary"></div>
-      <section class="card">
-        <div class="card-head">
-          <h2>Everything this month</h2>
-          <div class="seg" id="moneyFilter"></div>
-        </div>
-        <p id="moneyCount" class="muted small"></p>
-        <div id="moneyList"></div>
-      </section>
+      <div id="moneyBoard" class="xboard"></div>
+      <div hidden><div id="moneyFilter"></div><p id="moneyCount"></p><div id="moneyList"></div></div>
     </section>
 
     <!-- ROUTINE TRACKER -->
@@ -560,10 +586,11 @@
       <p id="gMsg" class="muted small"></p>
       <label class="small"><b>Specific: what exactly will I achieve?</b><textarea id="gSpecific" rows="2"></textarea></label>
       <label class="small"><b>Measurable: how will I know I did it?</b><input id="gMeasure" /></label>
+      <label class="small"><b>Achievable: why can I do it? What do I need?</b><input id="gAchieve" /></label>
       <label class="small"><b>Relevant: why does it matter to me?</b><input id="gWhy" /></label>
       <div class="evrow">
         <label class="small"><b>Start</b><input type="date" id="gStart" /></label>
-        <label class="small"><b>Deadline</b><input type="date" id="gDeadline" /></label>
+        <label class="small"><b>Time-bound: deadline</b><input type="date" id="gDeadline" /></label>
       </div>
       <label class="small"><b>Reward when I finish 🎁</b><input id="gReward" placeholder="e.g. A spa afternoon" /></label>
       <b class="small">Steps</b>
@@ -597,6 +624,7 @@
       <label class="small" id="exNewCatLabel" hidden><b>New category name</b><input id="exNewCat" placeholder="e.g. Kids, Pets, Car" /></label>
       <label class="small"><b>Date</b><input type="date" id="exDate" /></label>
       <label class="small"><b>Note (optional)</b><input id="exNote" /></label>
+      <label class="bizcheck"><input type="checkbox" id="exBiz" /> <span><b>Hello Pro</b> · business income or expense</span></label>
       <p id="exMsg" class="small err-text" role="status"></p>
       <div class="dlg-actions">
         <button type="button" class="mini danger" id="exDelete">Delete</button>

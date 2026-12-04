@@ -1041,17 +1041,51 @@ body.focusing #toolbar { display: none; }
 .billbar i { display: block; height: 100%; background: #2f8a5b; border-radius: 99px; }
 .gm-chip.bills { border-color: #e7b36a; }
 
+/* ===== rebuild: Today · Daily · Journal · Money · Goals ===== */
+.daygrid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.daygrid > .card { margin-bottom: 0; min-width: 0; }
+@media (max-width: 900px) { .daygrid { grid-template-columns: minmax(0, 1fr); } }
+.tdlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 760px) { .tdlist { grid-template-columns: minmax(0, 1fr); } }
+.tdlist .card { margin-bottom: 0; }
+.tdsec.morning { --rc: #d08a12; } .tdsec.night { --rc: #5a5fc4; } .tdsec.work { --rc: #2f5fd0; } .tdsec.classes { --rc: #2e9b6a; }
+.tdsec .card-head h2 { display: flex; align-items: center; gap: 8px; }
+.tdtime { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; }
+.tdprog { margin-bottom: 16px; }
+.tdprog-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.xboard { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 980px) { .xboard { grid-template-columns: minmax(0, 1fr); } }
+.xboard .card { margin-bottom: 0; }
+.xcol .xtotal { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.xcol.in .xtotal { color: #2e7d55; } .xcol.out .xtotal { color: #b23b33; } .xcol.biz .xtotal { color: #2f5fd0; }
+.xcol.biz { border-top: 4px solid #2f5fd0; } .xcol.in { border-top: 4px solid #2e9b6a; } .xcol.out { border-top: 4px solid #c2453d; }
+.xadd { margin-top: 8px; }
+.stat.biz strong { color: #2f5fd0; }
+.mini.biz { border-color: #2f5fd0; color: #2f5fd0; }
+.bizcheck { display: flex; align-items: center; gap: 10px; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.bizcheck input { width: 20px; height: 20px; }
+.smart { display: flex; gap: 6px; margin: 6px 0; }
+.smart-l { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-weight: 700; font-size: 13px; border: 2px solid #cfc9bd; color: var(--muted); }
+.smart-l.on { background: #2e9b6a; border-color: #2e9b6a; color: #fff; }
+.smart-d { margin-top: 6px; }
+.smart-d dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 6px 0 0; }
+.smart-d dt { font-weight: 700; }
+.smart-d dd { margin: 0; }
+#journalCard textarea { width: 100%; font: inherit; font-size: 16px; line-height: 1.5; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); resize: vertical; }
+#jrText { min-height: 220px; }
+.jrrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 12px; }
+.jrh { margin: 8px 0 6px; font-size: 15px; }
+#jrRecBtn.on { background: #c2453d; color: #fff; border-color: #c2453d; }
+
 </style>
 <header class="top">
-    <a class="brand" href="#day">✎ Pen Planner</a>
+    <a class="brand" href="#today">✎ Planner</a>
     <nav class="tabs">
+      <a href="#today" data-nav="today">Today</a>
       <a href="#day" data-nav="day">Daily</a>
-      <a href="#calendar" data-nav="calendar">Calendar</a>
-      <a href="#notes" data-nav="notes">Studies</a>
-      <a href="#routines" data-nav="routines">Routines</a>
-      <a href="#students" data-nav="students">Students</a>
-      <a href="#goals" data-nav="goals">Goals</a>
+      <a href="#journal" data-nav="journal">Journal</a>
       <a href="#money" data-nav="money">Money</a>
+      <a href="#goals" data-nav="goals">Goals</a>
     </nav>
     <button class="focusbtn" id="focusBtn" title="Focus time">⏱<span class="hub-long"> Focus</span></button>
     <button class="focuspill" id="focusPill" hidden></button>
@@ -1059,6 +1093,10 @@ body.focusing #toolbar { display: none; }
     <details class="menu">
       <summary aria-label="More">•••</summary>
       <div class="menu-pop">
+        <a href="#calendar">📅 Calendar (week)</a>
+        <a href="#routines">☀︎ Routines &amp; bills tracker</a>
+        <a href="#students">🧑‍🏫 Students</a>
+        <a href="#notes">📚 Studies</a>
         <button id="calSetupBtn">Google Calendar connection</button>
         <button id="exportBtn">Download a backup</button>
         <label>Restore a backup<input type="file" id="importInput" accept="application/json,.json" hidden /></label>
@@ -1104,8 +1142,9 @@ body.focusing #toolbar { display: none; }
         </div>
       </div>
 
-      <section class="card todaycard" id="todayCard"></section>
+      <section class="card todaycard" id="todayCard" hidden></section>
 
+      <div class="daygrid">
       <section class="card" id="dayPlanCard"></section>
 
       <section class="card taskcard">
@@ -1118,22 +1157,49 @@ body.focusing #toolbar { display: none; }
         <ol id="taskList" class="tasks"></ol>
         <p class="muted small">Write on the empty line to add a task, and anything about it in the notes space next to it (✎ shows it on a narrow screen). Tap the circle when it's done.</p>
       </section>
+      </div>
 
-      <section class="card" id="calCard"></section>
+      <section class="card" id="calCard" hidden></section>
 
 
       <section class="card" id="studyCard" hidden></section>
 
       <div id="dayNotes" hidden></div>
 
-      <details class="daymore" id="dayMore">
-        <summary>More for today: money · picture · gratitude</summary>
-        <section class="card" id="moneyCard"></section>
-        <div class="duo">
-          <section class="card" id="photoCard"></section>
-          <section class="card" id="gratCard"></section>
+      <div hidden><section class="card" id="moneyCard"></section></div>
+    </section>
+
+    <!-- TODAY: the day's checklist -->
+    <section id="view-today" class="view">
+      <div class="dayhead">
+        <button class="round" id="tdPrev" aria-label="Previous day">‹</button>
+        <div class="daytitle">
+          <h1 id="tdName"></h1>
+          <p><span id="tdDate"></span> <span id="tdRel" class="chip"></span></p>
         </div>
-      </details>
+        <button class="round" id="tdNext" aria-label="Next day">›</button>
+        <div class="dayjump"><button class="mini" id="tdToday">Today</button></div>
+      </div>
+      <div id="tdProgress"></div>
+      <div id="tdList" class="tdlist"></div>
+    </section>
+
+    <!-- JOURNAL -->
+    <section id="view-journal" class="view">
+      <div class="dayhead">
+        <button class="round" id="jrPrev" aria-label="Previous day">‹</button>
+        <div class="daytitle">
+          <h1 id="jrName"></h1>
+          <p><span id="jrDate"></span> <span id="jrRel" class="chip"></span></p>
+        </div>
+        <button class="round" id="jrNext" aria-label="Next day">›</button>
+        <div class="dayjump"><button class="mini" id="jrToday">Today</button></div>
+      </div>
+      <section class="card" id="journalCard"></section>
+      <div class="duo">
+        <section class="card" id="photoCard"></section>
+        <section class="card" id="gratCard"></section>
+      </div>
     </section>
 
     <!-- STUDENTS -->
@@ -1189,18 +1255,14 @@ body.focusing #toolbar { display: none; }
         <div class="moneyactions">
           <button class="mini primary" id="addExpenseBtn">− Expense</button>
           <button class="mini primary in" id="addIncomeBtn">+ Income</button>
+          <button class="mini biz" id="addBizBtn">+ Hello Pro</button>
+          <button class="mini" id="syncHpBtn" title="Hello Pro Finances">↻ Sync Hello Pro</button>
           <button class="mini" id="csvBtn" title="Download this month as a spreadsheet">⤓ CSV</button>
         </div>
       </div>
       <div id="moneySummary"></div>
-      <section class="card">
-        <div class="card-head">
-          <h2>Everything this month</h2>
-          <div class="seg" id="moneyFilter"></div>
-        </div>
-        <p id="moneyCount" class="muted small"></p>
-        <div id="moneyList"></div>
-      </section>
+      <div id="moneyBoard" class="xboard"></div>
+      <div hidden><div id="moneyFilter"></div><p id="moneyCount"></p><div id="moneyList"></div></div>
     </section>
 
     <!-- ROUTINE TRACKER -->
@@ -1586,10 +1648,11 @@ body.focusing #toolbar { display: none; }
       <p id="gMsg" class="muted small"></p>
       <label class="small"><b>Specific: what exactly will I achieve?</b><textarea id="gSpecific" rows="2"></textarea></label>
       <label class="small"><b>Measurable: how will I know I did it?</b><input id="gMeasure" /></label>
+      <label class="small"><b>Achievable: why can I do it? What do I need?</b><input id="gAchieve" /></label>
       <label class="small"><b>Relevant: why does it matter to me?</b><input id="gWhy" /></label>
       <div class="evrow">
         <label class="small"><b>Start</b><input type="date" id="gStart" /></label>
-        <label class="small"><b>Deadline</b><input type="date" id="gDeadline" /></label>
+        <label class="small"><b>Time-bound: deadline</b><input type="date" id="gDeadline" /></label>
       </div>
       <label class="small"><b>Reward when I finish 🎁</b><input id="gReward" placeholder="e.g. A spa afternoon" /></label>
       <b class="small">Steps</b>
@@ -1623,6 +1686,7 @@ body.focusing #toolbar { display: none; }
       <label class="small" id="exNewCatLabel" hidden><b>New category name</b><input id="exNewCat" placeholder="e.g. Kids, Pets, Car" /></label>
       <label class="small"><b>Date</b><input type="date" id="exDate" /></label>
       <label class="small"><b>Note (optional)</b><input id="exNote" /></label>
+      <label class="bizcheck"><input type="checkbox" id="exBiz" /> <span><b>Hello Pro</b> · business income or expense</span></label>
       <p id="exMsg" class="small err-text" role="status"></p>
       <div class="dlg-actions">
         <button type="button" class="mini danger" id="exDelete">Delete</button>
@@ -1661,6 +1725,39 @@ body.focusing #toolbar { display: none; }
   </dialog>
 
   <div id="toast" role="status"></div>
+<script type="application/json" id="studySeed">{
+  "name": "Plano de Estudos Nov–Jan",
+  "start": "2026-11-14",
+  "holidays": { "2026-11-26": "Thanksgiving", "2026-12-24": "Véspera de Natal", "2026-12-25": "Natal", "2026-12-31": "Réveillon", "2027-01-01": "Ano-Novo" },
+  "gp": {
+    "name": "Gestão de Projetos", "color": "#c2571a",
+    "modules": [
+      { "name": "Iniciação ao Orçamento do Projeto", "topics": ["Mapeando Propósito e Premissas", "Mapeando Serviços e Escopos de Implantação", "Diferenciação do Valor Hora x Valor Produto", "Valor do Orçamento com Produtos Envolvidos", "Mapeando os Serviços do Escopo de Operação do Projeto", "Gerenciando Cronogramas", "Ganhos Pontuais x Ganhos em Escala", "*O Poder da Influência"] },
+      { "name": "Panorama Atual, Prototipação e Iniciação de Projetos", "topics": ["Panorama: Mundo VUCA, Indústria 4.0 e Sociedade 5.0", "Contexto: Tendências, Inovação e Agilidade", "Organizações: Cultura, Estratégia e Portfólio", "Tipos de Projetos: Tradicionais, Ágeis e Híbridos", "Projetos Tradicionais: PMBOK e Áreas de Conhecimento", "Projetos Ágeis: SCRUM", "Contexto Profissional: Carreira em Projetos", "*Prática de Projetos: Artefatos para Iniciar Projetos"] },
+      { "name": "Planejamento de Projetos Ágeis", "topics": ["Do Plano ao Projeto Ágil", "Proposta de Valor e Stakeholders", "Gestão de Aplicação", "Estimativas", "A Equipe", "Compliance", "*Instrumentação Ágil"] },
+      { "name": "Qualidade, Recursos, Comunicação e Riscos de Projetos", "topics": ["Qualidade do Projeto", "Análise de Recursos Humanos", "Recursos Financeiros", "Comunicação em um Projeto", "Gerenciamento dos Riscos", "Gestão de Contratos Ativos", "Administrando as Tendências e a Concorrência", "*Assuntos Legais e Ilegais"] },
+      { "name": "Execução, Controle e Encerramento de Projetos Ágeis", "topics": ["Modelagem Ágil", "Controles, Métricas e Melhoria Contínua", "Aprimorar/Adaptar Comunicações, Reuniões Diárias e de Retrospectiva", "Gestão Visual em Metodologias Ágeis", "A-EVM – Valor Agregado Ágil", "Controle de Custos de Contratos", "Gestão de Riscos", "*Melhoria Contínua"] }
+    ],
+    "extras": [ { "id": "canvas", "name": "Canvas", "when": 2 }, { "id": "rir", "name": "Fora de Sala: Rock in Rio", "when": "end" }, { "id": "carreira", "name": "Construir uma Carreira de Sucesso", "when": "end" } ]
+  },
+  "pg": {
+    "name": "Neuropsicopedagogia", "color": "#9b3fb5",
+    "discs": [
+      { "name": "Neuroeducação na Escola e na Aprendizagem", "aulas": ["Surgimento da Neuroeducação", "A Neuroeducação Aplicada na Escola", "Estilos de Aprendizagem", "Proposta de A… Diferenciada"] },
+      { "name": "Neuroeducação e os Distúrbios Físicos e Mentais", "aulas": ["Neuroeducação e as Doenças e Distúrbios da Mente", "Neuroeducação na Dislexia, Discalculia, Gagueira e TDAH", "Neuroeducação e os Distúrbios Mentais e Motores", "Programa de … para a Felicidade"] },
+      { "name": "Inteligência Artificial", "aulas": ["Entenda Como a IA Pode Transformar Seu Trabalho", "Conheça as Ferramentas Que Realmente Aumentam Sua Produtividade", "Aprenda a Conversar Com a IA", "Economize Horas Utilizando IA"] },
+      { "name": "Desenvolvimento Neuropsicomotor em Crianças e Adolescentes", "aulas": ["Habilidades Especializadas", "Combinação de Movimentos", "Crescimento e Desenvolvimento Motor de Crianças", "Crescimento e Desenvolvimento … Adolescentes"] },
+      { "name": "Neuroplasticidade, Memória e Aprendizado", "aulas": ["O Sistema Nervoso Central (SNC) e as Células Que o Compõem", "Sinapses e Memória", "Potencializando a Plasticidade Cerebral e Aprimorando o Aprendizado", "Ebook da Unidade"] },
+      { "name": "Fundamentos da Neuropsicopedagogia", "aulas": ["Fundamentação Teórica da Neuropsicopedagogia e Sua Aplicação", "Epistemologia Genética no Desenvolvimento Cognitivo", "Neurofisiologia e Plasticidade Cerebral e a Aprendizagem", "Avaliação em Neuropsicopedagogia"] },
+      { "name": "Funções Neuropsicológicas Cognitivas", "aulas": ["Processos Cognitivos Básicos", "Desenvolvimento Cognitivo na Infância e Adolescência", "Teorias de Aprendizagem e Cognição – Parte 1", "Teorias de Aprendizagem e Cognição – Parte 2"] },
+      { "name": "Neurociência e Comportamento Humano", "aulas": ["Emoções e Aprendizagem", "Atenção e Concentração na Aprendizagem", "Aprendizagem e Habilidades Matemáticas", "Desenvolvimento da Linguagem – Leitura…"] },
+      { "name": "Neuropsicopedagogia e as Dificuldades e Transtornos da Aprendizagem", "aulas": ["Dificuldades de Aprendizagem", "Transtornos de Aprendizagem", "Educação Especial Inclusiva", "Neuropsicofar… e Intervenção Mult…"] },
+      { "name": "Fundamentos da Atuação Neuropsicopedagógica", "aulas": ["Instrumentalização para Atuação do Neuropsicopedagogo", "Atuação Profissional do Neuropsicopedagogo Clínico", "Instrumentalização para Atuação do Neuropsicopedagogo (avaliação)", "Informe Neuropsicopedagógico"] }
+    ]
+  }
+}
+</script>
+<script type="application/json" id="calSeed">{"version": 1, "show": ["clever connection", "superautor"], "hide": ["(Helamã)"], "classes": ["clever connection"]}</script>
 <script>
 /* Pen Planner — handwritten daily tasks and study notes.
    Everything is stored in this browser (IndexedDB). Use the ••• menu to back up. */
@@ -1710,7 +1807,7 @@ body.focusing #toolbar { display: none; }
   }
 
   // Any error is shown on screen (iPad has no console), so a problem can be reported instead of buttons silently doing nothing.
-  const BUILD = 'b49';
+  const BUILD = 'b50';
   let errShown = 0;
   function showErr(where, err) {
     console.warn(where, err);
@@ -2319,14 +2416,8 @@ body.focusing #toolbar { display: none; }
     $('#dayDate').textContent = fmt(date, { month: 'long', day: 'numeric', year: 'numeric' });
     $('#dayRel').textContent = date === t ? 'Today' : date === addDays(t, -1) ? 'Yesterday' : date === addDays(t, 1) ? 'Tomorrow' : '';
     $('#datePick').value = date;
-    safely('Calendar', () => renderCalendar());
-    safely("Today's classes", () => renderTodayCard());
     safely('Plan my day', () => renderDayPlan());
-    safely('Study plan', () => renderStudyCard());
     safely('Tasks', () => renderTasks());
-    safely('Notebooks', () => renderDayNotes());
-    safely('Photo & gratitude', () => renderDayExtras());
-    safely('Money', () => renderMoneyCard());
   }
 
   function renderTasks() {
@@ -4330,9 +4421,9 @@ function send(o) {
     window.claude.use('dictation').then(d => {
       Dict = d || null;
       if (!Dict) return;
-      Dict.onPartial(({ text }) => { $('#recPartial').textContent = text || ''; });
-      Dict.onFinal(({ text }) => appendTranscript(text));
-      Dict.onState(({ state: st, reason }) => drawRecState(st, reason));
+      Dict.onPartial(({ text }) => { if (jrRec) { const p = $('#jrPartial'); if (p) p.textContent = text || ''; return; } $('#recPartial').textContent = text || ''; });
+      Dict.onFinal(({ text }) => jrRec ? jrAppend(text) : appendTranscript(text));
+      Dict.onState(({ state: st, reason }) => jrRec ? jrRecState(st, reason) : drawRecState(st, reason));
     }).catch(() => { Dict = null; });
   }
   const mmss = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + pad(m) : pad(m)) + ':' + pad(s % 60); };
@@ -5534,8 +5625,9 @@ function send(o) {
     fill($('#exCategory'), cats.map(v => el('option', { value: v, selected: v === cur ? true : null }, v)), el('option', { value: '__new' }, '+ New category…'));
     $('#exNewCatLabel').hidden = true;
   }
-  function openMoney(x, date, after, type) {
+  function openMoney(x, date, after, type, biz) {
     editingMoney = x; moneyDone = after;
+    $('#exBiz').checked = x ? !!x.biz : !!biz;
     $('#exAmount').value = x ? String(x.amount).replace('.', (1.5).toLocaleString().charAt(1)) : '';
     opts($('#exCurrency'), CURRENCIES, x ? x.currency : Config.get('currency', 'BRL'));
     opts($('#exMethod'), METHODS, x ? x.method : Config.get('method', 'Pix'));
@@ -5571,7 +5663,7 @@ function send(o) {
     }
     const x = editingMoney || { id: 'x-' + uid(), kind: 'expense', created: Date.now() };
     Object.assign(x, { type: moneyType, amount, date, currency: $('#exCurrency').value, category, method: $('#exMethod').value,
-      desc: $('#exDesc').value.trim().slice(0, 200), note: $('#exNote').value.trim().slice(0, 500) });
+      desc: $('#exDesc').value.trim().slice(0, 200), note: $('#exNote').value.trim().slice(0, 500), biz: $('#exBiz').checked });
     Config.set('currency', x.currency);
     if (moneyType === 'expense') Config.set('method', x.method);
     Store.save(x);
@@ -5590,10 +5682,10 @@ function send(o) {
   function moneyRow(x, after) {
     const inc = isIncome(x);
     return el('li', {},
-      el('button', { class: 'xrow' + (inc ? ' income' : ''), onclick: () => openMoney(x, null, after) },
+      el('button', { class: 'xrow' + (inc ? ' income' : '') + (x.biz ? ' biz' : ''), onclick: () => openMoney(x, null, after) },
         el('span', { class: 'xcat' }, x.category),
         el('span', { class: 'xwhat' }, el('strong', {}, x.desc || x.category),
-          el('span', { class: 'muted small' }, el('span', { class: 'xcat-inline' }, x.category + ' · '), [x.method, x.note || null].filter(Boolean).join(' · '))),
+          el('span', { class: 'muted small' }, el('span', { class: 'xcat-inline' }, x.category + ' · '), [fmt(x.date, { day: 'numeric', month: 'short' }), x.method, x.note || null].filter(Boolean).join(' · '))),
         el('span', { class: 'xamt' }, (inc ? '+ ' : '− ') + money(x.amount, x.currency))));
   }
 
@@ -5650,18 +5742,20 @@ function send(o) {
     $('#moneyTitle').textContent = d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
     const ended = month < today().slice(0, 7);
     $('#moneySub').textContent = ended ? 'Month summary' : month === today().slice(0, 7) ? 'This month so far' : 'Planned';
-    const list = moneyItems(month), prev = moneyItems(shiftMonth(month, -1)), again = () => showMoney(month);
+    const all = moneyItems(month), list = all.filter(x => !x.biz), bizList = all.filter(x => x.biz), prev = moneyItems(shiftMonth(month, -1)).filter(x => !x.biz), again = () => showMoney(month);
     const out = list.filter(x => !isIncome(x)), inc = list.filter(isIncome);
     const cur = Config.get('currency', 'BRL');
     const spent = sumIn(out, cur), got = sumIn(inc, cur), bal = got - spent;
     const others = [...new Set(list.map(x => x.currency))].filter(c => c !== cur);
+    const bizIn = bizList.filter(isIncome), bizOut = bizList.filter(x => !isIncome(x));
     const budget = Config.get('budget', {})[cur] || 0;
 
     const tile = (label, value, sub, cls) => el('div', { class: 'stat ' + (cls || '') }, el('span', { class: 'slabel' }, label), el('strong', {}, value), sub ? el('span', { class: 'ssub' }, sub) : null);
     const stats = el('div', { class: 'xstats' },
       tile('Income', money(got, cur), `${inc.length} item${inc.length === 1 ? '' : 's'}`, 'in'),
       tile('Spent', money(spent, cur), budget ? (spent > budget ? `${money(spent - budget, cur)} over budget` : `${money(budget - spent, cur)} left of ${money(budget, cur)}`) : `${out.length} item${out.length === 1 ? '' : 's'}`, 'out' + (budget && spent > budget ? ' over' : '')),
-      tile(bal >= 0 ? 'Left over' : 'Overspent', money(Math.abs(bal), cur), got ? `${Math.round(Math.max(0, bal) / got * 100)}% of income saved` : 'Add income to see your balance', 'bal' + (bal < 0 ? ' neg' : '')));
+      tile(bal >= 0 ? 'Left over' : 'Overspent', money(Math.abs(bal), cur), got ? `${Math.round(Math.max(0, bal) / got * 100)}% of income saved` : 'Add income to see your balance', 'bal' + (bal < 0 ? ' neg' : '')),
+      tile('Hello Pro', bizList.length ? (totalText(bizIn) || money(0, cur)) : money(0, cur), bizList.length ? `in · ${totalText(bizOut)} out` : 'Business income and expenses', 'biz'));
     const budgetRow = el('details', { class: 'xbudget' + (budget ? ' set' : '') },
       el('summary', {}, budget ? `Monthly budget: ${money(budget, cur)}` : 'Set a monthly budget'),
       el('label', { class: 'small' }, `Budget for spending (${cur})`,
@@ -5682,6 +5776,22 @@ function send(o) {
       catIn ? el('section', { class: 'card' },
         el('div', { class: 'card-head' }, el('h2', {}, el('span', { class: 'dot', style: 'background:var(--money)' }), 'Income by source')), catIn) : null);
 
+    // three columns: income · expenses · Hello Pro
+    const col = (title, cls, xs, add) => el('section', { class: 'card xcol ' + cls },
+      el('div', { class: 'card-head' }, el('h2', {}, title), el('span', { class: 'xtotal' }, xs.length ? totalText(xs) : '')),
+      xs.length ? el('ul', { class: 'xlist' }, xs.map(x => moneyRow(x, again))) : el('p', { class: 'muted small' }, 'Nothing yet.'),
+      el('button', { class: 'mini xadd', onclick: add }, '+ Add'));
+    const bizCol = el('section', { class: 'card xcol biz' },
+      el('div', { class: 'card-head' }, el('h2', {}, '🏫 Hello Pro'),
+        el('span', { class: 'xtotal' }, bizList.length ? [bizIn.length ? '+ ' + totalText(bizIn) : null, bizOut.length ? '− ' + totalText(bizOut) : null].filter(Boolean).join('  ') : '')),
+      bizList.length ? el('ul', { class: 'xlist' }, bizList.map(x => moneyRow(x, again))) : el('p', { class: 'muted small' }, 'No Hello Pro income or expenses yet.'),
+      el('p', { class: 'muted small' }, Config.get('hpSyncedAt', 0) ? 'Synced with Hello Pro Finances ' + fmt(iso(new Date(Config.get('hpSyncedAt'))), { day: 'numeric', month: 'short' }) : 'Not synced with Hello Pro Finances yet.'),
+      el('button', { class: 'mini xadd', onclick: () => openMoney(null, newMoneyDate(month), again, 'expense', true) }, '+ Add'));
+    fill($('#moneyBoard'),
+      col('💚 Income', 'in', inc, () => openMoney(null, newMoneyDate(month), again, 'income')),
+      col('💸 Expenses', 'out', out, () => openMoney(null, newMoneyDate(month), again, 'expense')),
+      bizCol);
+
     // everything, grouped by day
     const shownList = moneyFilter === 'income' ? inc : moneyFilter === 'expense' ? out : list;
     fill($('#moneyFilter'), [['all', 'All'], ['expense', 'Expenses'], ['income', 'Income']].map(([k, label]) =>
@@ -5699,6 +5809,11 @@ function send(o) {
   const newMoneyDate = m => today().startsWith(m) ? today() : m + '-01';
   $('#addExpenseBtn').addEventListener('click', () => { const m = state.moneyMonth || today().slice(0, 7); openMoney(null, newMoneyDate(m), () => showMoney(m), 'expense'); });
   $('#addIncomeBtn').addEventListener('click', () => { const m = state.moneyMonth || today().slice(0, 7); openMoney(null, newMoneyDate(m), () => showMoney(m), 'income'); });
+  $('#addBizBtn').addEventListener('click', () => { const m = state.moneyMonth || today().slice(0, 7); openMoney(null, newMoneyDate(m), () => showMoney(m), 'expense', true); });
+  $('#syncHpBtn').addEventListener('click', () => {
+    const at = Config.get('hpSyncedAt', 0);
+    ask('Hello Pro Finances is a separate page, so the planner can\'t read it by itself. To sync, tell Claude in the chat: "sync Hello Pro". Claude copies its tuition and expenses here (and what you add here as Hello Pro goes there).' + (at ? ' Last sync: ' + new Date(at).toLocaleString() + '.' : ''), 'OK');
+  });
   $('#prevMonthX').addEventListener('click', () => go('money/' + shiftMonth(state.moneyMonth, -1)));
   $('#nextMonthX').addEventListener('click', () => go('money/' + shiftMonth(state.moneyMonth, 1)));
   $('#csvBtn').addEventListener('click', async () => {
@@ -5720,7 +5835,7 @@ function send(o) {
 
   // On GitHub Pages the address bar keeps the view (#day/2026-11-07), so Back works.
   // Inside Claude the hash can only hold plain names, so the view lives in memory.
-  let embedPath = /^[a-z]+$/.test(location.hash.slice(1)) ? location.hash.slice(1) : 'day';
+  let embedPath = /^[a-z]+$/.test(location.hash.slice(1)) ? location.hash.slice(1) : 'today';
   const currentPath = () => EMBED ? embedPath : location.hash.slice(1);
   function go(path) {
     if (EMBED) { embedPath = path; route(); return; }
@@ -6100,7 +6215,12 @@ Rules:
     const pct = goalPct(g);
     return el('div', { class: 'goal' + (g.done ? ' done' : '') },
       el('button', { class: 'goal-title', onclick: () => openGoal(g) }, g.done ? '🏆 ' : '', g.title || 'Goal'),
+      el('div', { class: 'smart' }, [['S', 'Specific', g.specific], ['M', 'Measurable', g.measure], ['A', 'Achievable', g.achievable], ['R', 'Relevant', g.why], ['T', 'Time-bound', g.deadline ? fmt(g.deadline, { day: 'numeric', month: 'long', year: 'numeric' }) : '']].map(([k, name, v]) =>
+        el('span', { class: 'smart-l' + (v ? ' on' : ''), title: name + (v ? ': ' + v : ' · not filled in yet') }, k))),
       el('div', { class: 'goal-bar' }, el('span', { style: `width:${pct}%` })),
+      el('details', { class: 'smart-d small' }, el('summary', {}, 'SMART details'),
+        el('dl', {}, [['Specific', g.specific], ['Measurable', g.measure], ['Achievable', g.achievable], ['Relevant', g.why], ['Time-bound', g.deadline ? fmt(g.deadline, { day: 'numeric', month: 'long', year: 'numeric' }) : '']].flatMap(([k, v]) =>
+          [el('dt', {}, k), el('dd', { class: v ? '' : 'muted' }, v || 'Tap the goal name to fill this in')]))),
       el('div', { class: 'goal-meta small' }, el('span', {}, pct + '%'), g.deadline ? el('span', {}, '📅 ' + fmt(g.deadline, { month: 'short', day: 'numeric' }) + ' · ' + daysLeft(g.deadline)) : null, g.reward ? el('span', {}, '🎁 ' + short(g.reward, 40)) : null),
       (g.steps || []).length ? el('ul', { class: 'goal-steps' }, g.steps.map(s => el('li', {},
         el('button', { class: 'rcheck' + (s.done ? ' on' : ''), 'aria-pressed': String(!!s.done), onclick: () => toggleGoalStep(g, s) }, el('span', { class: 'box' }), el('span', { class: 'label' }, s.text))))) : null);
@@ -6124,10 +6244,10 @@ Rules:
   }
   let goalDraft = null;
   function openGoal(g, area) {
-    goalDraft = g ? JSON.parse(JSON.stringify(g)) : { id: 'goal-' + uid(), kind: 'goal', area: area || 'family', title: '', specific: '', measure: '', why: '', start: today(), deadline: '', reward: '', steps: [], done: false, created: Date.now() };
+    goalDraft = g ? JSON.parse(JSON.stringify(g)) : { id: 'goal-' + uid(), kind: 'goal', area: area || 'family', title: '', specific: '', measure: '', achievable: '', why: '', start: today(), deadline: '', reward: '', steps: [], done: false, created: Date.now() };
     $('#goalDlgTitle').textContent = g ? 'Edit goal' : 'New goal';
     fill($('#gArea'), ...GOAL_AREAS.map(([k, l]) => el('option', { value: k, selected: k === goalDraft.area ? true : null }, l)));
-    for (const [id, key] of [['gTitle', 'title'], ['gSpecific', 'specific'], ['gMeasure', 'measure'], ['gWhy', 'why'], ['gStart', 'start'], ['gDeadline', 'deadline'], ['gReward', 'reward']]) $('#' + id).value = goalDraft[key] || '';
+    for (const [id, key] of [['gTitle', 'title'], ['gSpecific', 'specific'], ['gMeasure', 'measure'], ['gAchieve', 'achievable'], ['gWhy', 'why'], ['gStart', 'start'], ['gDeadline', 'deadline'], ['gReward', 'reward']]) $('#' + id).value = goalDraft[key] || '';
     $('#gDelete').hidden = !g;
     $('#gAsk').hidden = !Sample;
     $('#gMsg').textContent = '';
@@ -6135,7 +6255,7 @@ Rules:
     $('#goalDlg').showModal();
   }
   function readGoalForm() {
-    for (const [id, key] of [['gArea', 'area'], ['gTitle', 'title'], ['gSpecific', 'specific'], ['gMeasure', 'measure'], ['gWhy', 'why'], ['gStart', 'start'], ['gDeadline', 'deadline'], ['gReward', 'reward']]) goalDraft[key] = $('#' + id).value.trim();
+    for (const [id, key] of [['gArea', 'area'], ['gTitle', 'title'], ['gSpecific', 'specific'], ['gMeasure', 'measure'], ['gAchieve', 'achievable'], ['gWhy', 'why'], ['gStart', 'start'], ['gDeadline', 'deadline'], ['gReward', 'reward']]) goalDraft[key] = $('#' + id).value.trim();
   }
   function drawGoalSteps() {
     fill($('#gSteps'), ...goalDraft.steps.map((s, i) => el('li', { class: 'row' },
@@ -6166,12 +6286,12 @@ Rules:
       const r = await Sample.json(`Help a busy English teacher (she also works at an education company, lives in Brazil, teaches students in Brazil and the US) turn a rough idea into a SMART goal.
 Area of life: ${areaName(goalDraft.area)}. Her idea: "${idea}".${goalDraft.specific ? ' Extra details: ' + goalDraft.specific : ''}${goalDraft.deadline ? ' She wants it done by ' + goalDraft.deadline + '.' : ''}
 Today is ${today()}. Answer in the same language as her idea.
-Reply with only JSON: {"title": short goal name, "specific": exactly what she will achieve, "measure": how she will measure it, "why": why it is relevant to her, "deadline": "YYYY-MM-DD" realistic, "reward": a small meaningful reward, "steps": [4 to 8 small concrete steps in order]}`, { modelTier: 'default', cache: false });
+Reply with only JSON: {"title": short goal name, "specific": exactly what she will achieve, "measure": how she will measure it, "achievable": why it is realistic for her and what she needs, "why": why it is relevant to her, "deadline": "YYYY-MM-DD" realistic, "reward": a small meaningful reward, "steps": [4 to 8 small concrete steps in order]}`, { modelTier: 'default', cache: false });
       if (!r || typeof r !== 'object') throw new Error('empty');
-      for (const k of ['title', 'specific', 'measure', 'why', 'reward']) if (typeof r[k] === 'string' && r[k].trim()) goalDraft[k] = r[k].trim().slice(0, 400);
+      for (const k of ['title', 'specific', 'measure', 'achievable', 'why', 'reward']) if (typeof r[k] === 'string' && r[k].trim()) goalDraft[k] = r[k].trim().slice(0, 400);
       if (isDate(r.deadline)) goalDraft.deadline = r.deadline;
       if (Array.isArray(r.steps)) goalDraft.steps = goalDraft.steps.concat(r.steps.filter(x => typeof x === 'string' && x.trim()).slice(0, 10).map(text => ({ id: uid(), text: text.trim().slice(0, 200), done: false })));
-      for (const [id, key] of [['gTitle', 'title'], ['gSpecific', 'specific'], ['gMeasure', 'measure'], ['gWhy', 'why'], ['gDeadline', 'deadline'], ['gReward', 'reward']]) $('#' + id).value = goalDraft[key] || '';
+      for (const [id, key] of [['gTitle', 'title'], ['gSpecific', 'specific'], ['gMeasure', 'measure'], ['gAchieve', 'achievable'], ['gWhy', 'why'], ['gDeadline', 'deadline'], ['gReward', 'reward']]) $('#' + id).value = goalDraft[key] || '';
       drawGoalSteps();
       $('#gMsg').textContent = 'Here’s a plan. Change anything you like, then Save.';
     } catch (e) {
@@ -6292,6 +6412,158 @@ Reply with only JSON: {"title": short goal name, "specific": exactly what she wi
   });
   if (Focus) tickFocus();
 
+
+  // =====================================================================
+  // TODAY: one checklist for the day
+  //   morning routine · SuperAuthor meetings · Hello Pro classes · night routine
+  // Ticks for meetings and classes live in a 'checks' item per day: chk-YYYY-MM-DD { done: { 'ev:<id>': time } }
+  // =====================================================================
+  const WORK_CAL = () => Config.get('workCal', 'luiza.guimaraes@superautor.com.br');
+  let tdEvents = { date: null, list: null, failed: false };
+  function showToday(date) {
+    unmountAll();
+    state.date = date;
+    setView('today');
+    const t = today();
+    $('#tdName').textContent = fmt(date, { weekday: 'long' });
+    $('#tdDate').textContent = fmt(date, { month: 'long', day: 'numeric', year: 'numeric' });
+    $('#tdRel').textContent = date === t ? 'Today' : date === addDays(t, -1) ? 'Yesterday' : date === addDays(t, 1) ? 'Tomorrow' : '';
+    if (tdEvents.date !== date) tdEvents = { date, list: null, failed: false };
+    renderTodayList();
+    if (!tdEvents.list) fetchEvents(date, addDays(date, 1)).then(all => {
+      if (tdEvents.date !== date) return;
+      tdEvents.list = visibleEvents(all).filter(e => !e.allDay && !e.busy && iso(new Date(e.start)) === date && !isCancelled(e)).sort((a, b) => a.start - b.start);
+      if (state.date === date && document.body.classList.contains('view-today')) renderTodayList();
+    }).catch(() => { tdEvents.failed = true; if (document.body.classList.contains('view-today')) renderTodayList(); });
+  }
+  $('#tdPrev').addEventListener('click', () => go('today/' + addDays(state.date, -1)));
+  $('#tdNext').addEventListener('click', () => go('today/' + addDays(state.date, 1)));
+  $('#tdToday').addEventListener('click', () => go('today/' + today()));
+  function dayChecks(date) { return Store.items.get('chk-' + date) || { id: 'chk-' + date, kind: 'checks', date, done: {}, created: Date.now() }; }
+  function toggleCheck(date, key) {
+    const c = dayChecks(date), done = { ...(c.done || {}) };
+    if (done[key]) delete done[key]; else done[key] = Date.now();
+    c.done = done; Store.save(c);
+  }
+  function renderTodayList() {
+    const date = state.date, box = $('#tdList');
+    const chk = dayChecks(date), on = k => !!(chk.done || {})[k];
+    const evs = tdEvents.date === date ? tdEvents.list : null;
+    const rt = which => stepsOn(which, date).map(s => ({ label: s.label, done: isDone(date, s.id), toggle: () => toggleStep(date, s.id) }));
+    const evItems = list => (list || []).map(e => ({ label: e.title || 'Event', time: timeOf(e.start) + (e.end > e.start ? '–' + timeOf(e.end) : ''), done: on('ev:' + e.id), toggle: () => toggleCheck(date, 'ev:' + e.id) }));
+    const work = evs ? evs.filter(e => String(e.calId).toLowerCase() === WORK_CAL().toLowerCase()) : null;
+    const classes = evs ? evs.filter(e => isClassCal(e.calId) && String(e.calId).toLowerCase() !== WORK_CAL().toLowerCase() && (e.calId !== 'planner' || /class|aula|reposi/i.test(e.title || ''))) : null;
+    const sections = [
+      { key: 'morning', icon: '☀︎', title: 'Morning routine', items: rt('morning'), empty: 'No morning steps. Add them in Routines.' },
+      { key: 'work', icon: '💼', title: 'SuperAuthor meetings', items: work ? evItems(work) : null, empty: 'No meetings today.' },
+      { key: 'classes', icon: '🧑‍🏫', title: 'Hello Pro classes', items: classes ? evItems(classes) : null, empty: 'No classes today.' },
+      { key: 'night', icon: '☾', title: 'Night routine', items: rt('night'), empty: 'No night steps. Add them in Routines.' },
+    ];
+    const allItems = sections.flatMap(s => s.items || []), done = allItems.filter(i => i.done).length, pct = allItems.length ? Math.round(100 * done / allItems.length) : 0;
+    fill($('#tdProgress'), el('section', { class: 'card tdprog' },
+      el('div', { class: 'tdprog-row' }, el('strong', {}, `${done} of ${allItems.length} done`), el('span', { class: 'muted' }, pct + '%')),
+      el('div', { class: 'billbar' }, el('i', { style: `width:${pct}%` }))));
+    fill(box, ...sections.map(sec => {
+      const items = sec.items, d = items ? items.filter(i => i.done).length : 0;
+      return el('section', { class: 'card tdsec ' + sec.key },
+        el('div', { class: 'card-head' }, el('h2', {}, el('span', { class: 'ico' }, sec.icon), sec.title), el('span', { class: 'muted' }, items && items.length ? `${d}/${items.length}` : '')),
+        items == null ? el('p', { class: 'muted small' }, tdEvents.failed ? 'Couldn\'t read your calendar. Check the calendar connection in the ••• menu.' : 'Loading your calendar…')
+          : items.length ? el('ul', { class: 'routine' }, items.map(i => el('li', {}, el('button', {
+            class: 'rcheck' + (i.done ? ' on' : ''), 'aria-pressed': String(i.done),
+            onclick: () => {
+              i.toggle(); renderTodayList();
+              const now = dayChecks(date);
+              if (!i.done && allItems.length && allItems.filter(x => x !== i && x.done).length + 1 === allItems.length && !now.celebrated) { now.celebrated = true; Store.save(now); celebrate('Everything done today! 🌙'); }
+            },
+          }, el('span', { class: 'box' }), el('span', { class: 'label' }, i.time ? el('b', { class: 'tdtime' }, i.time + ' ') : null, i.label)))))
+          : el('p', { class: 'muted small' }, sec.empty));
+    }));
+  }
+
+  // =====================================================================
+  // JOURNAL: picture, gratitude (handwritten) and "my day" written by Claude from a recording
+  // 'journal' item per day: jr-YYYY-MM-DD { said: transcript, text: the entry }
+  // =====================================================================
+  let jrRec = false, jrDraft = null, jrSaveT = 0;
+  function journalOf(date) { return Store.items.get('jr-' + date) || { id: 'jr-' + date, kind: 'journal', date, said: '', text: '', created: Date.now() }; }
+  function jrSave() { clearTimeout(jrSaveT); jrSaveT = setTimeout(() => { if (jrDraft && (jrDraft.said || jrDraft.text)) Store.save(jrDraft); }, 600); }
+  function showJournal(date) {
+    unmountAll();
+    state.date = date;
+    setView('journal');
+    const t = today();
+    $('#jrName').textContent = fmt(date, { weekday: 'long' });
+    $('#jrDate').textContent = fmt(date, { month: 'long', day: 'numeric', year: 'numeric' });
+    $('#jrRel').textContent = date === t ? 'Today' : date === addDays(t, -1) ? 'Yesterday' : '';
+    safely('Journal', () => renderJournal(date));
+    safely('Photo & gratitude', () => renderDayExtras());
+  }
+  $('#jrPrev').addEventListener('click', () => go('journal/' + addDays(state.date, -1)));
+  $('#jrNext').addEventListener('click', () => go('journal/' + addDays(state.date, 1)));
+  $('#jrToday').addEventListener('click', () => go('journal/' + today()));
+  function renderJournal(date) {
+    jrDraft = journalOf(date);
+    const said = el('textarea', { id: 'jrSaid', rows: 4, placeholder: Dict ? 'Tap 🎙 Record and tell me about your day, or type here…' : 'Tell me about your day: tap here and use the 🎤 on your keyboard to speak, or type…', 'aria-label': 'What I said about my day' });
+    said.value = jrDraft.said || '';
+    said.oninput = () => { jrDraft.said = said.value; jrSave(); };
+    const entry = el('textarea', { id: 'jrText', rows: 10, placeholder: 'Your journal entry for the day appears here. You can edit it.', 'aria-label': 'My day' });
+    entry.value = jrDraft.text || '';
+    entry.oninput = () => { jrDraft.text = entry.value; jrSave(); };
+    const recBtn = el('button', { class: 'mini', id: 'jrRecBtn', hidden: !Dict, onclick: () => {
+      if (!Dict) return;
+      if (jrRec && Dict.active()) { Dict.stop().catch(() => {}); return; }
+      jrRec = true;
+      Dict.start().catch(e => { jrRec = false; jrRecState('idle', e && e.code); });
+    } }, '🎙 Record');
+    const msg = el('p', { class: 'muted small', id: 'jrMsg' });
+    const writeBtn = el('button', { class: 'mini primary', onclick: () => jrWrite(date) }, '✦ Write my day');
+    fill($('#journalCard'),
+      el('div', { class: 'card-head' }, el('h2', {}, '📝 My day'), el('span', { class: 'head-actions' }, recBtn)),
+      el('p', { class: 'muted small' }, 'Tell me how your day was. Claude turns it into your journal entry.'),
+      said, el('p', { class: 'muted small', id: 'jrPartial' }),
+      el('div', { class: 'jrrow' }, writeBtn, msg),
+      el('h3', { class: 'jrh' }, 'Journal'),
+      entry);
+    if (!Sample) writeBtn.hidden = true;
+  }
+  function jrAppend(text) {
+    if (!jrDraft || !text) return;
+    jrDraft.said = (jrDraft.said ? jrDraft.said.replace(/\s+$/, '') + ' ' : '') + text.trim();
+    const ta = $('#jrSaid'); if (ta) ta.value = jrDraft.said;
+    jrSave();
+  }
+  function jrRecState(st, reason) {
+    const b = $('#jrRecBtn');
+    if (b) { b.classList.toggle('on', st !== 'idle'); b.textContent = st === 'listening' ? '■ Stop' : st === 'starting' ? 'Starting…' : st === 'finishing' ? 'Finishing…' : '🎙 Record'; }
+    if (st === 'idle') {
+      jrRec = false;
+      const p = $('#jrPartial'); if (p) p.textContent = '';
+      const why = { not_granted: 'The planner isn\'t allowed to use your microphone. You can change that in this page\'s Permissions menu.', unavailable: 'Recording isn\'t available here. Use the 🎤 on your keyboard instead.', hidden: 'Recording paused because the page was hidden.', time_limit: 'Recording stops after 60 minutes.' }[reason];
+      if (why) toast(why, 6000);
+    }
+  }
+  async function jrWrite(date) {
+    const d = jrDraft; if (!d || !Sample) return;
+    const said = (d.said || '').trim();
+    if (!said) { $('#jrMsg').textContent = 'Tell me about your day first (record or type it above).'; return; }
+    const msg = $('#jrMsg'), ta = $('#jrText');
+    msg.textContent = 'Claude is writing your day…';
+    try {
+      const r = await Sample(`You write a personal journal for Luiza, an English teacher who also works at an education company. From what she said about her day, write her journal entry for ${fmt(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.
+Write in first person, in the same language she used, warm and honest, 120 to 250 words, in short paragraphs. Keep to what she said; do not invent events or feelings. End with one line about what she is grateful for or looking forward to, only if she mentioned something like it.
+Reply with the entry only, no title.
+
+What she said:
+${said.slice(0, 8000)}`, { modelTier: 'default', cache: false, onText: ({ text }) => { if (ta) ta.value = text; } });
+      d.text = (r && r.text || '').trim();
+      if (ta) ta.value = d.text;
+      Store.save(d);
+      msg.textContent = 'Done. You can edit it.';
+    } catch (e) {
+      msg.textContent = e && e.code === 'not_granted' ? 'Claude isn\'t allowed for this planner.' : 'Claude couldn\'t write it right now. Try again in a moment.';
+    }
+  }
+
   function route() { safely('Opening the page', routeInner); }
   function routeInner() {
     const [view, arg, arg2] = currentPath().split('/');
@@ -6305,8 +6577,8 @@ Reply with only JSON: {"title": short goal name, "specific": exactly what she wi
       const pl = Store.items.get(arg), it = (pl.items || []).find(i => i.id === arg2);
       if (it) { cleanup(); showTopic(pl, it); return; }
     }
-    if (recClass && Dict && Dict.active()) Dict.stop().catch(() => {});
-    recClass = null;
+    if ((recClass || jrRec) && Dict && Dict.active()) Dict.stop().catch(() => {});
+    recClass = null; jrRec = false;
     cleanup();
     if (view === 'student' && Store.items.has(arg)) { showStudent(Store.items.get(arg)); return; }
     if (view === 'notes') showLibrary();
@@ -6315,8 +6587,10 @@ Reply with only JSON: {"title": short goal name, "specific": exactly what she wi
     else if (view === 'routines') showRoutines();
     else if (view === 'notebooks') showNotebooks();
     else if (view === 'money') showMoney(/^\d{4}-\d\d$/.test(arg || '') ? arg : (state.moneyMonth || today().slice(0, 7)));
+    else if (view === 'day') showDay(isDate(arg) ? arg : (state.date || today()));
+    else if (view === 'journal') showJournal(isDate(arg) ? arg : (state.date || today()));
     else if (view === 'calendar') showWeek(/^\d{4}-\d\d-\d\d$/.test(arg || '') ? arg : /^\d{4}-\d\d$/.test(arg || '') ? arg + '-01' : (state.week || today()));
-    else showDay(isDate(arg) ? arg : today());
+    else showToday(isDate(arg) ? arg : (view === 'today' && state.date) || today());
   }
   addEventListener('hashchange', () => { if (!EMBED) route(); });
   // Links inside the page (#day/2026-11-07, #note/abc) are handled here.
@@ -6362,6 +6636,7 @@ Reply with only JSON: {"title": short goal name, "specific": exactly what she wi
           (it.kind === 'routine-day' && isDate(it.date) && it.done && typeof it.done === 'object') ||
           (it.kind === 'class' && isDate(it.date)) ||
           (['gratitude', 'tasknote', 'dayplan'].includes(it.kind) && isDate(it.date) && Array.isArray(it.strokes)) ||
+          (['journal', 'checks'].includes(it.kind) && isDate(it.date)) ||
           (it.kind === 'expense' && isDate(it.date) && typeof it.amount === 'number') ||
           (it.kind === 'notebook' && typeof it.created === 'number') ||
           (it.kind === 'pevent' && typeof it.start === 'number') ||
