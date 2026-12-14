@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Calendários – Hello Pro</title>
+<style>
+@page { size: A4 landscape; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Helvetica Neue", Arial, sans-serif; background: #fff; color: #1b2440; width: 297mm; }
+.page { position: relative; width: 297mm; height: 210mm; overflow: hidden; page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+table { width: calc(100% - 24mm); margin: 6mm 12mm 0; border-collapse: collapse; font-size: 9pt; }
+th { text-align: left; background: #14213d; color: #fff; padding: 1.8mm 2mm; font-weight: 600; }
+td { padding: 1.1mm 2mm; border-bottom: 1px solid #e5e7eb; }
+tr.grp td { background: #fca311; color: #14213d; font-weight: 700; padding: 1.2mm 2mm; }
+td.ck { width: 7mm; } td.ck::before { content: ""; display: inline-block; width: 3.2mm; height: 3.2mm; border: 1.2px solid #14213d; border-radius: .6mm; }
+header { background: #14213d; color: #fff; display: flex; align-items: center; gap: 14px; padding: 7mm 12mm 6mm; }
+header img { height: 14mm; }
+header h1 { font-size: 22pt; font-weight: 700; }
+header p { font-size: 10pt; opacity: .8; margin-top: 2px; }
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3mm; padding: 5mm 12mm 0; }
+.day h2 { background: #fca311; color: #14213d; font-size: 11pt; text-align: center; padding: 2mm 0; border-radius: 2mm 2mm 0 0; }
+.day ul { list-style: none; border: 1px solid #d8dce6; border-top: none; border-radius: 0 0 2mm 2mm; min-height: 118mm; padding: 2mm; }
+.day li { background: #f3f5fa; border-left: 3px solid #14213d; border-radius: 1.5mm; padding: 1.1mm 2mm; margin-bottom: 1.3mm; }
+.day li b { display: block; font-size: 10pt; }
+.day li span { font-size: 9.5pt; }
+.day li small { display: block; font-size: 7.5pt; color: #6b7280; margin-top: .5mm; }
+.day li.warn { border-left-color: #d1495b; }
+.notes { margin: 6mm 12mm 0; font-size: 9pt; color: #374151; display: flex; gap: 10mm; }
+.notes div { flex: 1; }
+.notes b { color: #14213d; }
+footer { position: absolute; bottom: 7mm; left: 12mm; right: 12mm; font-size: 8pt; color: #9ca3af; display: flex; justify-content: space-between; }
+</style></head><body>
+<section class="page">
+<header><img src="../precos/logo.png" alt=""><div><h1>Calendário semanal fixo</h1><p>Aulas confirmadas · horário de Brasília · base para 2027</p></div></header>
+<div class="grid">
+<div class="day"><h2>Segunda</h2><ul>
+<li><b>13:30</b><span>Laise</span><small>9:30am Utah (MST) · 2h</small></li>
+<li><b>16:00</b><span>Gabriel</span><small>Brasília</small></li>
+<li><b>19:00</b><span>Joice</span><small>5pm Flórida (EST)</small></li>
+<li><b>20:00</b><span>Ricardo</span><small>4pm Utah (MST)</small></li>
+<li><b>21:00</b><span>Business English Group</span></li>
+<li><b>22:00</b><span>Luis</span><small>7pm Texas (CST)</small></li>
+<li><b>00:00</b><span>Adan</span><small>8pm Utah (MST) · segunda à noite</small></li>
+</ul></div>
+<div class="day"><h2>Terça</h2><ul>
+<li><b>13:30</b><span>Laise</span><small>9:30am Utah (MST) · 2h</small></li>
+<li><b>20:00</b><span>Emma</span><small>4pm Utah (MST)</small></li>
+<li><b>21:00</b><span>Adan</span><small>5pm Utah (MST)</small></li>
+<li><b>22:00</b><span>Free Group B1</span></li>
+<li><b>23:00</b><span>Victor</span><small>7pm Utah (MST)</small></li>
+<li><b>00:00</b><span>Fatima</span><small>8pm Utah (MST) · terça à noite</small></li>
+</ul></div>
+<div class="day"><h2>Quarta</h2><ul>
+<li><b>13:30</b><span>Laise</span><small>9:30am Utah (MST) · 2h</small></li>
+<li><b>20:00</b><span>Luiz Otávio</span><small>4pm Utah (MST)</small></li>
+<li><b>21:00</b><span>Ricardo</span><small>5pm Utah (MST)</small></li>
+<li><b>22:00</b><span>Luis</span><small>7pm Texas (CST)</small></li>
+</ul></div>
+<div class="day"><h2>Quinta</h2><ul>
+<li><b>13:30</b><span>Laise</span><small>9:30am Utah (MST) · 2h</small></li>
+<li><b>19:30</b><span>Helywds</span></li>
+<li><b>21:00</b><span>Gabriela</span><small>5pm Utah (MST)</small></li>
+<li><b>00:00</b><span>English Connect</span><small>quinta à noite</small></li>
+</ul></div>
+<div class="day"><h2>Sexta</h2><ul>
+<li><b>09:00</b><span>Marina</span><small>Brasília</small></li>
+<li><b>11:30</b><span>Raiane</span><small>7:30am Utah (MST) · 1h30 · a partir de 25/12</small></li>
+<li><b>16:00</b><span>Gabriel</span><small>Brasília</small></li>
+<li><b>19:00</b><span>Joice</span><small>5pm Flórida (EST)</small></li>
+</ul></div>
+<div class="day"><h2>Sábado</h2><ul>
+<li><b>08:00</b><span>Alice</span><small>Brasília</small></li>
+<li><b>10:00</b><span>Helywds</span></li>
+<li><b>14:00</b><span>Johany</span><small>10am Utah (MST)</small></li>
+</ul></div>
+<div class="day"><h2>Domingo</h2><ul>
+<li><b>20:00</b><span>Rosangela</span><small>4pm Utah (MST) · 2h</small></li>
+</ul></div>
+</div>
+<div class="notes">
+<div><b>29 aulas por semana.</b> Aulas de 1h, exceto onde indicado.<br>Fusos dos EUA válidos até 7/3/2027. A partir de 8/3 (horário de verão nos EUA), se o horário do aluno for mantido, a aula fica 1h mais cedo no horário de Brasília.</div>
+</div>
+<footer><span>Hello Pro</span><span>Atualizado em 14/12/2026</span></footer>
+</section>
+<section class="page">
+<header><img src="../precos/logo.png" alt=""><div><h1>Esta semana · 14–20 de dezembro</h1><p>Aulas da semana · horário de Brasília · sem as aulas da Helamã</p></div></header>
+<div class="grid">
+<div class="day"><h2>Seg 14</h2><ul>
+<li><b>09:00</b><span>Marina</span><small>reposição</small></li>
+<li><b>19:00</b><span>Joice</span><small>5pm Flórida</small></li>
+<li><b>20:00</b><span>Ricardo</span><small>4pm Utah (MST)</small></li>
+<li><b>21:00</b><span>Business English Group</span></li>
+<li class="warn"><b>21:00</b><span>Adan</span><small>série antiga · conferir</small></li>
+<li><b>22:00</b><span>Luis</span><small>7pm Texas</small></li>
+<li class="warn"><b>23:00</b><span>Adan</span><small>série antiga · conferir</small></li>
+<li><b>00:00</b><span>Nivelamento</span><small>8pm Utah (MST)</small></li>
+</ul></div>
+<div class="day"><h2>Ter 15</h2><ul>
+<li><b>11:30</b><span>Laise</span><small>9:30am Flórida · 2h</small></li>
+<li><b>20:00</b><span>Emma</span><small>4pm Utah (MST)</small></li>
+<li><b>21:00</b><span>Adan</span><small>5pm Utah (MST)</small></li>
+<li><b>22:00</b><span>Free Group B1</span></li>
+<li><b>23:00</b><span>Victor</span><small>7pm Utah (MST)</small></li>
+<li><b>00:00</b><span>Fatima</span><small>8pm Utah (MST)</small></li>
+</ul></div>
+<div class="day"><h2>Qua 16</h2><ul>
+<li><b>11:30</b><span>Laise</span><small>9:30am Flórida · 2h</small></li>
+<li><b>20:00</b><span>Luiz Otávio</span><small>4pm Utah (MST)</small></li>
+<li><b>21:00</b><span>Ricardo</span><small>5pm Utah (MST)</small></li>
+<li><b>22:00</b><span>Luis</span><small>7pm Texas</small></li>
+</ul></div>
+<div class="day"><h2>Qui 17</h2><ul>
+<li><b>11:30</b><span>Raiane</span><small>7:30am Utah (MST) · 1h30</small></li>
+<li class="warn"><b>12:00</b><span>Laise</span><small>10am Flórida · 2h · sobrepõe Raiane</small></li>
+<li><b>19:30</b><span>Helywds</span></li>
+<li><b>21:00</b><span>Gabriela</span><small>5pm Utah (MST)</small></li>
+<li><b>00:00</b><span>English Connect</span><small>10pm Flórida</small></li>
+</ul></div>
+<div class="day"><h2>Sex 18</h2><ul>
+<li><b>09:00</b><span>Marina</span></li>
+<li><b>11:30</b><span>Raiane</span><small>7:30am Utah (MST) · 1h30</small></li>
+<li class="warn"><b>12:00</b><span>Laise</span><small>10am Flórida · 2h · sobrepõe Raiane</small></li>
+<li><b>19:00</b><span>Joice</span><small>5pm Flórida</small></li>
+</ul></div>
+<div class="day"><h2>Sáb 19</h2><ul>
+<li><b>08:00</b><span>Alice</span></li>
+<li><b>10:00</b><span>Helywds</span></li>
+<li><b>11:30</b><span>Raiane</span><small>7:30am Utah (MST) · 1h30</small></li>
+</ul></div>
+<div class="day"><h2>Dom 20</h2><ul>
+
+</ul></div>
+</div>
+<div class="notes"><div><b>30 aulas nesta semana.</b> Gabriel, Johany e Rosangela voltam em janeiro.</div><div><b>Conferir:</b> Adan hoje (21:00 e 23:00 antigos; novo horário 00:00 bate com o Nivelamento) · Laise e Raiane qui/sex 12:00–13:00.</div></div>
+<footer><span>Hello Pro</span><span>Atualizado em 14/12/2026</span></footer>
+</section>
+<section class="page">
+<header><img src="../precos/logo.png" alt=""><div><h1>Próxima semana · 21–27 de dezembro</h1><p>Aulas da semana · horário de Brasília · sem as aulas da Helamã</p></div></header>
+<div class="grid">
+<div class="day"><h2>Seg 21</h2><ul>
+<li><b>11:30</b><span>Laise</span><small>9:30am Flórida · 2h</small></li>
+<li><b>19:00</b><span>Joice</span><small>5pm Flórida</small></li>
+<li><b>20:00</b><span>Ricardo</span><small>4pm Utah (MST)</small></li>
+<li class="warn"><b>20:00</b><span>Luiz Otávio</span><small>reposição · 4pm Utah · mesmo horário do Ricardo</small></li>
+<li><b>21:00</b><span>Business English Group</span></li>
+<li><b>22:00</b><span>Luis</span><small>7pm Texas</small></li>
+<li><b>00:00</b><span>Adan</span><small>8pm Utah (MST) · novo horário</small></li>
+</ul></div>
+<div class="day"><h2>Ter 22</h2><ul>
+<li><b>11:30</b><span>Laise</span><small>9:30am Flórida · 2h</small></li>
+<li><b>20:00</b><span>Emma</span><small>4pm Utah (MST)</small></li>
+<li class="warn"><b>20:00</b><span>Luiz Otávio</span><small>reposição · 4pm Utah · mesmo horário da Emma</small></li>
+<li><b>21:00</b><span>Adan</span><small>5pm Utah (MST)</small></li>
+<li><b>22:00</b><span>Free Group B1</span></li>
+<li><b>23:00</b><span>Victor</span><small>7pm Utah (MST)</small></li>
+<li><b>00:00</b><span>Fatima</span><small>8pm Utah (MST)</small></li>
+</ul></div>
+<div class="day"><h2>Qua 23</h2><ul>
+<li><b>11:30</b><span>Laise</span><small>9:30am Flórida · 2h</small></li>
+<li><b>20:00</b><span>Luiz Otávio</span><small>4pm Utah (MST)</small></li>
+<li><b>21:00</b><span>Ricardo</span><small>5pm Utah (MST)</small></li>
+<li><b>22:00</b><span>Luis</span><small>7pm Texas</small></li>
+</ul></div>
+<div class="day"><h2>Qui 24 · véspera</h2><ul>
+<li class="warn"><b>19:30</b><span>Helywds</span><small>véspera de Natal</small></li>
+<li class="warn"><b>21:00</b><span>Gabriela</span><small>5pm Utah (MST) · véspera de Natal</small></li>
+<li class="warn"><b>00:00</b><span>English Connect</span><small>já é Natal</small></li>
+</ul></div>
+<div class="day"><h2>Sex 25 · Natal</h2><ul>
+<li class="warn"><b>09:00</b><span>Marina</span><small>Natal</small></li>
+<li class="warn"><b>11:30</b><span>Raiane</span><small>7:30am Utah (MST) · Natal</small></li>
+<li class="warn"><b>17:30</b><span>Raiane</span><small>série antiga · apagar</small></li>
+<li class="warn"><b>19:00</b><span>Joice</span><small>5pm Flórida · Natal</small></li>
+</ul></div>
+<div class="day"><h2>Sáb 26</h2><ul>
+<li><b>08:00</b><span>Alice</span></li>
+<li><b>10:00</b><span>Helywds</span></li>
+</ul></div>
+<div class="day"><h2>Dom 27</h2><ul>
+
+</ul></div>
+</div>
+<div class="notes"><div><b>27 aulas na agenda.</b> Laise: falta definir sexta 25 ou sábado 26. Gabriel, Johany e Rosangela voltam em janeiro.</div><div><b>Conferir:</b> reposições do Luiz Otávio batem com Ricardo (seg) e Emma (ter) · aulas na véspera e no dia de Natal · Raiane 17:30 é a série antiga.</div></div>
+<footer><span>Hello Pro</span><span>Atualizado em 14/12/2026</span></footer>
+</section>
+</body></html>
