@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Calendário semanal – Hello Pro</title>
+<style>
+@page { size: A4 landscape; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Helvetica Neue", Arial, sans-serif; background: #fff; color: #1b2440; width: 297mm; height: 210mm; }
+header { background: #14213d; color: #fff; display: flex; align-items: center; gap: 14px; padding: 10mm 12mm 8mm; }
+header img { height: 14mm; }
+header h1 { font-size: 22pt; font-weight: 700; }
+header p { font-size: 10pt; opacity: .8; margin-top: 2px; }
+.grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4mm; padding: 7mm 12mm 0; }
+.day h2 { background: #fca311; color: #14213d; font-size: 11pt; text-align: center; padding: 2mm 0; border-radius: 2mm 2mm 0 0; }
+.day ul { list-style: none; border: 1px solid #d8dce6; border-top: none; border-radius: 0 0 2mm 2mm; min-height: 105mm; padding: 2mm; }
+.day li { background: #f3f5fa; border-left: 3px solid #14213d; border-radius: 1.5mm; padding: 1.8mm 2.2mm; margin-bottom: 2mm; }
+.day li b { display: block; font-size: 10.5pt; }
+.day li span { font-size: 9.5pt; }
+.day li small { display: block; font-size: 7.5pt; color: #6b7280; margin-top: .5mm; }
+.day li.warn { border-left-color: #d1495b; }
+.notes { margin: 6mm 12mm 0; font-size: 9pt; color: #374151; display: flex; gap: 10mm; }
+.notes div { flex: 1; }
+.notes b { color: #14213d; }
+footer { position: absolute; bottom: 7mm; left: 12mm; right: 12mm; font-size: 8pt; color: #9ca3af; display: flex; justify-content: space-between; }
+</style></head><body>
+<header><img src="../precos/logo.png" alt=""><div><h1>Calendário semanal fixo</h1><p>Aulas confirmadas · horário de Brasília · base para 2027</p></div></header>
+<div class="grid">
+<div class="day"><h2>Segunda</h2><ul>
+<li><b>19:00</b><span>Joice</span></li>
+<li><b>20:00</b><span>Ricardo</span></li>
+<li class="warn"><b>21:00</b><span>Business English Group</span><small>mesmo horário do Adan</small></li>
+<li class="warn"><b>21:00</b><span>Adan</span><small>conferir</small></li>
+<li><b>22:00</b><span>Luis</span></li>
+<li><b>23:00</b><span>Adan</span></li>
+</ul></div>
+<div class="day"><h2>Terça</h2><ul>
+<li><b>20:00</b><span>Emma</span></li>
+<li><b>21:00</b><span>Adan</span></li>
+<li><b>22:00</b><span>Free Group B1</span></li>
+<li><b>23:00</b><span>Victor</span></li>
+</ul></div>
+<div class="day"><h2>Quarta</h2><ul>
+<li><b>20:00</b><span>Luiz Otávio</span></li>
+<li><b>21:00</b><span>Ricardo</span></li>
+<li><b>22:00</b><span>Luis</span></li>
+</ul></div>
+<div class="day"><h2>Quinta</h2><ul>
+<li><b>19:30</b><span>Helywds</span></li>
+<li><b>21:00</b><span>Gabriela</span></li>
+<li><b>00:00</b><span>English Connect</span><small>quinta à noite</small></li>
+</ul></div>
+<div class="day"><h2>Sexta</h2><ul>
+<li><b>09:00</b><span>Marina</span></li>
+<li><b>11:30</b><span>Raiane</span><small>1h30 · a partir de 25/12</small></li>
+<li><b>19:00</b><span>Joice</span></li>
+</ul></div>
+<div class="day"><h2>Sábado</h2><ul>
+<li><b>08:00</b><span>Alice</span></li>
+<li><b>10:00</b><span>Helywds</span></li>
+</ul></div>
+</div>
+<div class="notes">
+<div><b>21 aulas por semana.</b> Aulas de 1h, exceto onde indicado.</div>
+<div><b>A combinar para 2027:</b> Laise (novo horário) · Fatima (novo horário).</div>
+<div><b>Conferir:</b> Adan aparece duas vezes na segunda (21:00 e 23:00).</div>
+</div>
+<footer><span>Hello Pro</span><span>Atualizado em 14/12/2026</span></footer>
+</body></html>
